@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.14] - 2026-12-03
+
+### Added & Enhanced (Web Dashboard, Worker Backend & Firmware Parity with kreier/wifi)
+- **Stale Network Detection & Last-Seen Indicator (`frontend.ts`)**:
+  - Monitored Wi-Fi network cards not seen for more than 45 minutes now switch from `connected` to `Not Seen` (amber warning up to 24 hours, red offline after 24 hours) with full timestamp tooltips and a `Last seen: ...` header line.
+- **Dashboard & Database Removal with Automatic Re-Add (`frontend.ts`, `admin.ts`, `db.ts`, `telemetry.ts`, `api.ts`, `0014_station_visibility.sql`)**:
+  - Added a remove button (`✕`) on each monitored Wi-Fi network card with a modal to clear `station_latest_measurements` and optionally purge all historical records for that SSID; future telemetry automatically re-adds the network.
+  - Added a `🗑️ Remove` button on the station banner and a 3-mode removal modal (also available in **Settings → Stations**) to hide a station from the dashboard (keeping history), hide and purge telemetry while retaining its device token for automatic rejoin on future `POST /data` uploads, or permanently delete the station and revoke its token.
+  - Added a **Removed / Archived Stations** drawer in **Settings → Stations** with one-click **Restore** or permanent deletion.
+- **Dedicated Inspect Device Modal & UI Declutter (`frontend.ts`)**:
+  - Added **🔍 Inspect Device** modal with USB Web Serial **OTA Banks & Firmware** inspector (partition table, `otadata`, `app0`/`app1` versions, explicit Boot Partition selector with **Set Boot** / **Set & Reboot**, and `safeReadFlash()` MD5 SLIP packet drain) and live **Serial Monitor**.
+  - Replaced stacked hardware target blocks in **Flash Device** with synchronized model dropdown selectors (`ESP32`, `ESP32-C3`, `ESP32-S3`, `ESP32-C5`), moved **Export JSON** into Settings, and added `?v=1.1.14` cache-busting on Web Flasher manifests and binaries.
+- **End-to-End Encrypted Remote Station Configuration & Rename (`crypto.ts`, `station_config.ts`, `config_crypto.h`, `0013_station_remote_config.sql`)**:
+  - Added AES-256-GCM encrypted station configuration sync (`/api/station/config`) using per-station keys derived from the device token, piggybacked on `POST /data` responses (`config_changed`, `config_report_needed`).
+  - Enhanced **Configure Station** modal with station rename (`db.renameStation`), description editing, and monitored Wi-Fi network editing (1–5 networks with password visibility toggles).
+- **Cloudflare D1 Read/Write Optimization (`0012_optimize_d1_storage_and_indexes.sql`, `api.ts`, `db.ts`, `cron.ts`, `telemetry.ts`)**:
+  - Packed 13-channel utilization scans into compact JSON rows (`station_channel_scans`), dropped 5 redundant secondary indexes, added incremental overview cache patching on `/data`, lazy-loaded 48h/7d history via `/api/station/:id/history`, and optimized daily cron maintenance.
+
+### Fixed (Firmware TLS Heap Safety & Build Guard)
+- **Eliminated TLS Heap Exhaustion (`HTTP -1`) on Large Telemetry Payloads (`app_main.h`, `api_client.h`, `app_config.h`, `platformio.ini`, `build-release.yml`)**:
+  - Moved scan vectors into `CycleTelemetry` via `std::move` and released RAM accumulators (`clearRamAccumulators()`) before opening HTTPS/TLS connections.
+  - Split cycle uploads into compact sequential POSTs (core, Wi-Fi survey, and daily diagnostics) with `http.setReuse(false)` and `freeHeap`/`maxAlloc` error diagnostics.
+  - Pinned PlatformIO `espressif32 @ ^8.0.0`, cleaned up stale NVS Wi-Fi keys in `saveConfig()`, and added a `<= 1,966,080` byte (`0x1E0000`) CI OTA partition size check.
+
 ## [1.1.11] - 2026-11-26
 
 ### Added & Enhanced (Web Dashboard & Historical Heatmaps)

@@ -197,6 +197,31 @@
       color: var(--danger);
       border: 1px solid rgba(239, 68, 68, 0.3);
     }
+    .status-badge.warn {
+      background: rgba(245, 158, 11, 0.15);
+      color: #f59e0b;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    .net-remove-btn {
+      background: transparent;
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      border-radius: 999px;
+      width: 22px;
+      height: 22px;
+      font-size: 0.72rem;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+    .net-remove-btn:hover {
+      color: var(--danger);
+      border-color: var(--danger);
+      background: rgba(239, 68, 68, 0.12);
+    }
     .battery-badge {
       display: inline-flex;
       align-items: center;
@@ -985,17 +1010,16 @@
       <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9.44 2.02-12 5.29l1.41 1.42C3.59 7.02 7.55 5.17 12 5.17s8.41 1.85 10.59 4.54L24 8.29C21.44 5.02 16.97 3 12 3zm0 4.33c-3.69 0-7.01 1.5-9.02 3.91l1.42 1.41C6.07 10.97 8.87 9.67 12 9.67s5.93 1.3 7.6 3.01l1.42-1.41C19.01 8.83 15.69 7.33 12 7.33zm0 4.34c-2.4 0-4.57.97-6.04 2.54l1.42 1.42C8.42 14.54 10.09 13.67 12 13.67s3.58.87 4.62 1.96l1.42-1.42C16.57 12.64 14.4 11.67 12 11.67zM12 16c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
       <div>
         <span class="brand-title">T18 Monitor</span>
-        <span class="brand-tag">v1.1.11</span>
+        <span class="brand-tag">v1.1.14</span>
       </div>
     </a>
     <div class="header-controls">
       <select id="stationSelect" onchange="switchStation(this.value)">
         <option value="">Loading stations...</option>
       </select>
-      <button onclick="refreshData()">↻ Refresh</button>
-      <button class="primary-btn" onclick="exportData('json')">Export JSON</button>
       <button class="flash-btn" onclick="openFlashModal()" title="Flash firmware to ESP32 via Web Serial">⚡ Flash Device</button>
-      <button id="settingsBtn" onclick="openSettingsModal()" title="Fleet Settings &amp; Database Management">⚙️ Settings</button>
+      <button id="inspectDeviceBtn" onclick="openInspectModal()" title="Inspect ESP32 OTA banks &amp; open USB Serial Monitor">🔍 Inspect Device</button>
+      <button id="settingsBtn" onclick="openSettingsModal()" title="Fleet Settings, Export &amp; Database Management">⚙️ Settings</button>
       <button id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
         <span id="themeIcon">☀️</span>
       </button>
@@ -1031,6 +1055,9 @@
         </div>
         <button id="stConfigBtn" class="admin-btn secondary" style="padding: 0.35rem 0.65rem; font-size: 0.775rem; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; border-radius: 999px;" onclick="openStationConfigFromBanner()" title="Configure station settings, description, and Canary enrollment">
           <span>⚙️</span> Configure
+        </button>
+        <button id="stRemoveBtn" class="admin-btn secondary" style="padding: 0.35rem 0.65rem; font-size: 0.775rem; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; border-radius: 999px;" onclick="openRemoveStationFromBanner()" title="Remove this station from dashboard or database">
+          <span>🗑️</span> Remove
         </button>
       </div>
     </div>
@@ -1585,7 +1612,7 @@
       <div class="modal-header">
         <div class="modal-title">
           <span>⚡ ESP32 Web Firmware Installer</span>
-          <span class="fw-badge">v1.1.11 Stable</span>
+          <span class="fw-badge">v1.1.14 Stable</span>
         </div>
         <button class="modal-close-btn" onclick="closeFlashModal()" title="Close dialog">✕</button>
       </div>
@@ -1613,47 +1640,18 @@
 
           <!-- Step 1: Target Hardware Architecture -->
           <div style="margin-top:1rem;margin-bottom:0.75rem;">
-            <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:var(--text);display:flex;align-items:center;gap:0.4rem;">
+            <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.45rem;color:var(--text);display:flex;align-items:center;gap:0.4rem;">
               <span style="background:var(--accent);color:#0f172a;font-size:0.75rem;padding:0.1rem 0.45rem;border-radius:999px;font-weight:700;">1</span>
-              <span>Select Hardware Target:</span>
+              <label for="flashTargetSelect" style="cursor:pointer;">Select Hardware Model:</label>
             </div>
-            <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
-              <label id="targetEsp32Label" style="flex:1;min-width:250px;padding:0.75rem 1rem;border:2px solid var(--accent);border-radius:0.5rem;background:rgba(56,189,248,0.08);cursor:pointer;display:flex;align-items:flex-start;gap:0.75rem;">
-                <input type="radio" name="flashTargetRadio" value="esp32" checked onchange="window.setFlashTarget('esp32')" style="margin-top:0.25rem;">
-                <div>
-                  <div style="font-weight:600;font-size:0.9rem;color:var(--text);">Standard ESP32 (Xtensa Dual-Core)</div>
-                  <div style="font-size:0.775rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">
-                    For <strong>LILYGO TTGO T18</strong>, <strong>LILYGO T8</strong>, <strong>ESP32 DevKit V1</strong>, and custom WROOM / WROVER modules. Includes Classic Bluetooth + BLE.
-                  </div>
-                </div>
-              </label>
-              <label id="targetC3Label" style="flex:1;min-width:250px;padding:0.75rem 1rem;border:1px solid var(--border);border-radius:0.5rem;background:transparent;cursor:pointer;display:flex;align-items:flex-start;gap:0.75rem;">
-                <input type="radio" name="flashTargetRadio" value="c3" onchange="window.setFlashTarget('c3')" style="margin-top:0.25rem;">
-                <div>
-                  <div style="font-weight:600;font-size:0.9rem;color:var(--text);">ESP32-C3 Super Mini (RISC-V Single-Core)</div>
-                  <div style="font-size:0.775rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">
-                    For <strong>ESP32-C3 Super Mini</strong>, C3 DevKit, and compact RISC-V nodes. GPIO 8 active-low status LED, lightweight build without Classic Bluetooth.
-                  </div>
-                </div>
-              </label>
-              <label id="targetS3Label" style="flex:1;min-width:250px;padding:0.75rem 1rem;border:1px solid var(--border);border-radius:0.5rem;background:transparent;cursor:pointer;display:flex;align-items:flex-start;gap:0.75rem;">
-                <input type="radio" name="flashTargetRadio" value="s3" onchange="window.setFlashTarget('s3')" style="margin-top:0.25rem;">
-                <div>
-                  <div style="font-weight:600;font-size:0.9rem;color:var(--text);">ESP32-S3 (Xtensa Dual-Core)</div>
-                  <div style="font-size:0.775rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">
-                    For <strong>ESP32-S3 DevKit</strong>, LILYGO T-Display S3, and high-performance S3 nodes. Native USB CDC, BLE (Classic BT omitted).
-                  </div>
-                </div>
-              </label>
-              <label id="targetC5Label" style="flex:1;min-width:250px;padding:0.75rem 1rem;border:1px solid var(--border);border-radius:0.5rem;background:transparent;cursor:pointer;display:flex;align-items:flex-start;gap:0.75rem;">
-                <input type="radio" name="flashTargetRadio" value="c5" onchange="window.setFlashTarget('c5')" style="margin-top:0.25rem;">
-                <div>
-                  <div style="font-weight:600;font-size:0.9rem;color:var(--text);">ESP32-C5 (Wi-Fi 6 / 2.4 &amp; 5 GHz RISC-V)</div>
-                  <div style="font-size:0.775rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">
-                    For <strong>ESP32-C5</strong> dual-band nodes. 2.4 GHz + 5 GHz spectrum analyzer, 802.11ax Wi-Fi 6, RISC-V single-core.
-                  </div>
-                </div>
-              </label>
+            <select id="flashTargetSelect" onchange="window.setFlashTarget(this.value)" style="width:100%;padding:0.6rem 0.75rem;border-radius:0.5rem;border:1.5px solid var(--accent);background:var(--input-bg, var(--card-bg));color:var(--text-main);font-size:0.875rem;font-weight:600;cursor:pointer;">
+              <option value="esp32" selected>Standard ESP32 (Xtensa Dual-Core — T18, T8, DevKit V1)</option>
+              <option value="c3">ESP32-C3 Super Mini (RISC-V Single-Core)</option>
+              <option value="s3">ESP32-S3 (Xtensa Dual-Core — DevKit, T-Display S3)</option>
+              <option value="c5">ESP32-C5 (Wi-Fi 6 / Dual-Band 2.4 &amp; 5 GHz RISC-V)</option>
+            </select>
+            <div id="flashTargetDesc" style="font-size:0.775rem;color:var(--text-muted);margin-top:0.4rem;line-height:1.4;">
+              For LILYGO TTGO T18, LILYGO T8, ESP32 DevKit V1, and custom WROOM / WROVER modules. Includes Classic Bluetooth + BLE.
             </div>
           </div>
 
@@ -1737,31 +1735,40 @@
         </div>
 
         <!-- Tab 2: Direct Downloads & CLI -->
-        <div id="flashTabBinaries" style="display:none;display:flex;flex-direction:column;gap:1rem;">
+        <div id="flashTabBinaries" style="display:none;flex-direction:column;gap:0.85rem;">
           <div style="font-size:0.875rem;color:var(--text-muted);line-height:1.5;">
             Download pre-compiled binary files for offline flashing with <code>esptool.py</code>, PlatformIO, or desktop tools.
           </div>
 
-          <div style="font-weight:600;font-size:0.9rem;margin-top:0.5rem;color:var(--text);">Target Architecture: ESP32 Standard (T18, T8, DevKit V1)</div>
+          <div style="display:flex;flex-direction:column;gap:0.4rem;">
+            <label for="binTargetSelect" style="font-size:0.85rem;font-weight:600;color:var(--text);">Target Hardware Model:</label>
+            <select id="binTargetSelect" onchange="window.setFlashTarget(this.value)" style="width:100%;padding:0.6rem 0.75rem;border-radius:0.5rem;border:1.5px solid var(--accent);background:var(--input-bg, var(--card-bg));color:var(--text-main);font-size:0.875rem;font-weight:600;cursor:pointer;">
+              <option value="esp32" selected>Standard ESP32 (Xtensa Dual-Core — T18, T8, DevKit V1)</option>
+              <option value="c3">ESP32-C3 Super Mini (RISC-V Single-Core)</option>
+              <option value="s3">ESP32-S3 (Xtensa Dual-Core — DevKit, T-Display S3)</option>
+              <option value="c5">ESP32-C5 (Wi-Fi 6 / Dual-Band 2.4 &amp; 5 GHz RISC-V)</option>
+            </select>
+          </div>
+
           <div class="bin-download-grid">
             <div class="bin-card">
               <div class="bin-info">
-                <span class="bin-name">Application Firmware</span>
+                <span class="bin-name" id="dlFirmwareTitle">Application Firmware</span>
                 <span class="bin-meta">Offset: 0x10000 (app0)</span>
               </div>
               <a id="dlFirmwareBin" href="firmware/firmware.bin" download="firmware.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ firmware.bin</a>
             </div>
             <div class="bin-card">
               <div class="bin-info">
-                <span class="bin-name">Partition Table</span>
+                <span class="bin-name" id="dlPartitionsTitle">Partition Table</span>
                 <span class="bin-meta">Offset: 0x8000 (partitions)</span>
               </div>
               <a id="dlPartitionsBin" href="firmware/partitions.bin" download="partitions.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ partitions.bin</a>
             </div>
             <div class="bin-card">
               <div class="bin-info">
-                <span class="bin-name">Second Stage Bootloader</span>
-                <span class="bin-meta">Offset: 0x1000 (bootloader)</span>
+                <span class="bin-name" id="dlBootloaderTitle">Second Stage Bootloader</span>
+                <span class="bin-meta" id="dlBootloaderOffset">Offset: 0x1000 (bootloader)</span>
               </div>
               <a id="dlBootloaderBin" href="firmware/bootloader.bin" download="bootloader.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ bootloader.bin</a>
             </div>
@@ -1774,150 +1781,19 @@
             </div>
           </div>
 
-          <div class="bin-card" style="border-color:var(--primary);background:var(--primary-dim);margin-bottom:0.75rem;">
+          <div class="bin-card" style="border-color:var(--primary);background:var(--primary-dim);">
             <div class="bin-info">
-              <span class="bin-name" style="color:var(--primary);">Unified Merged Binary (ESP32 Full Flash)</span>
+              <span class="bin-name" id="dlMergedTitle" style="color:var(--primary);">Unified Merged Binary (ESP32 Full Flash)</span>
               <span class="bin-meta">Offset: 0x0 (Single-file flash)</span>
             </div>
             <a id="dlMergedBin" href="firmware/firmware-esp32-merged.bin" download="firmware-esp32-merged.bin" class="primary-btn" style="padding:0.4rem 0.85rem;font-size:0.85rem;text-decoration:none;">⬇️ firmware-esp32-merged.bin</a>
           </div>
 
-          <div style="font-weight:600;font-size:0.9rem;margin-top:1rem;color:var(--text);">Target Architecture: ESP32-C3 Super Mini (RISC-V)</div>
-          <div class="bin-download-grid">
-            <div class="bin-card">
-              <div class="bin-info">
-                <span class="bin-name">C3 Application Firmware</span>
-                <span class="bin-meta">Offset: 0x10000 (app0)</span>
-              </div>
-              <a id="dlC3FirmwareBin" href="firmware/firmware-c3.bin" download="firmware-c3.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ firmware-c3.bin</a>
-            </div>
-            <div class="bin-card">
-              <div class="bin-info">
-                <span class="bin-name">C3 Partition Table</span>
-                <span class="bin-meta">Offset: 0x8000 (partitions)</span>
-              </div>
-              <a id="dlC3PartitionsBin" href="firmware/partitions-c3.bin" download="partitions-c3.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ partitions-c3.bin</a>
-            </div>
-            <div class="bin-card">
-              <div class="bin-info">
-                <span class="bin-name">C3 Bootloader</span>
-                <span class="bin-meta">Offset: 0x0 (bootloader)</span>
-              </div>
-              <a id="dlC3BootloaderBin" href="firmware/bootloader-c3.bin" download="bootloader-c3.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ bootloader-c3.bin</a>
-            </div>
-          </div>
-
-          <div class="bin-card" style="border-color:var(--primary);background:var(--primary-dim);">
-            <div class="bin-info">
-              <span class="bin-name" style="color:var(--primary);">Unified Merged Binary (ESP32-C3 Full Flash)</span>
-              <span class="bin-meta">Offset: 0x0 (Single-file flash)</span>
-            </div>
-            <a id="dlC3MergedBin" href="firmware/firmware-esp32c3-merged.bin" download="firmware-esp32c3-merged.bin" class="primary-btn" style="padding:0.4rem 0.85rem;font-size:0.85rem;text-decoration:none;">⬇️ firmware-esp32c3-merged.bin</a>
-          </div>
-
-          <div style="font-weight:600;font-size:0.9rem;margin-top:1rem;color:var(--text);">Target Architecture: ESP32-S3 (Xtensa Dual-Core)</div>
-          <div class="bin-download-grid">
-            <div class="bin-card">
-              <div class="bin-info">
-                <span class="bin-name">S3 Application Firmware</span>
-                <span class="bin-meta">Offset: 0x10000 (app0)</span>
-              </div>
-              <a id="dlS3FirmwareBin" href="firmware/firmware-s3.bin" download="firmware-s3.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ firmware-s3.bin</a>
-            </div>
-            <div class="bin-card">
-              <div class="bin-info">
-                <span class="bin-name">S3 Partition Table</span>
-                <span class="bin-meta">Offset: 0x8000 (partitions)</span>
-              </div>
-              <a id="dlS3PartitionsBin" href="firmware/partitions-s3.bin" download="partitions-s3.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ partitions-s3.bin</a>
-            </div>
-            <div class="bin-card">
-              <div class="bin-info">
-                <span class="bin-name">S3 Bootloader</span>
-                <span class="bin-meta">Offset: 0x0 (bootloader)</span>
-              </div>
-              <a id="dlS3BootloaderBin" href="firmware/bootloader-s3.bin" download="bootloader-s3.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ bootloader-s3.bin</a>
-            </div>
-          </div>
-
-          <div class="bin-card" style="border-color:var(--primary);background:var(--primary-dim);">
-            <div class="bin-info">
-              <span class="bin-name" style="color:var(--primary);">Unified Merged Binary (ESP32-S3 Full Flash)</span>
-              <span class="bin-meta">Offset: 0x0 (Single-file flash)</span>
-            </div>
-            <a id="dlS3MergedBin" href="firmware/firmware-esp32s3-merged.bin" download="firmware-esp32s3-merged.bin" class="primary-btn" style="padding:0.4rem 0.85rem;font-size:0.85rem;text-decoration:none;">⬇️ firmware-esp32s3-merged.bin</a>
-          </div>
-
-          <div style="font-weight:600;font-size:0.9rem;margin-top:1rem;color:var(--text);">Target Architecture: ESP32-C5 (Wi-Fi 6 / Dual-Band 2.4 &amp; 5 GHz)</div>
-          <div class="bin-download-grid">
-            <div class="bin-card">
-              <div class="bin-info">
-                <span class="bin-name">C5 Application Firmware</span>
-                <span class="bin-meta">Offset: 0x10000 (app0)</span>
-              </div>
-              <a id="dlC5FirmwareBin" href="firmware/firmware-c5.bin" download="firmware-c5.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ firmware-c5.bin</a>
-            </div>
-            <div class="bin-card">
-              <div class="bin-info">
-                <span class="bin-name">C5 Partition Table</span>
-                <span class="bin-meta">Offset: 0x8000 (partitions)</span>
-              </div>
-              <a id="dlC5PartitionsBin" href="firmware/partitions-c5.bin" download="partitions-c5.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ partitions-c5.bin</a>
-            </div>
-            <div class="bin-card">
-              <div class="bin-info">
-                <span class="bin-name">C5 Bootloader</span>
-                <span class="bin-meta">Offset: 0x0 (bootloader)</span>
-              </div>
-              <a id="dlC5BootloaderBin" href="firmware/bootloader-c5.bin" download="bootloader-c5.bin" class="nav-link" style="padding:0.35rem 0.65rem;font-size:0.8rem;">⬇️ bootloader-c5.bin</a>
-            </div>
-          </div>
-
-          <div class="bin-card" style="border-color:var(--primary);background:var(--primary-dim);">
-            <div class="bin-info">
-              <span class="bin-name" style="color:var(--primary);">Unified Merged Binary (ESP32-C5 Full Flash)</span>
-              <span class="bin-meta">Offset: 0x0 (Single-file flash)</span>
-            </div>
-            <a id="dlC5MergedBin" href="firmware/firmware-esp32c5-merged.bin" download="firmware-esp32c5-merged.bin" class="primary-btn" style="padding:0.4rem 0.85rem;font-size:0.85rem;text-decoration:none;">⬇️ firmware-esp32c5-merged.bin</a>
-          </div>
-
-          <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.75rem;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:0.85rem;font-weight:600;">Flash ESP32 with esptool.py (Merged):</span>
-            </div>
-            <div class="code-block">
-              <code>esptool.py --chip esp32 --baud 921600 write_flash 0x0 firmware-esp32-merged.bin</code>
-              <button class="copy-code-btn" onclick="copySnippet('esptool.py --chip esp32 --baud 921600 write_flash 0x0 firmware-esp32-merged.bin', this)">Copy</button>
-            </div>
-          </div>
-
           <div style="display:flex;flex-direction:column;gap:0.4rem;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:0.85rem;font-weight:600;">Flash ESP32-C3 with esptool.py (Merged):</span>
-            </div>
+            <span id="binEsptoolTitle" style="font-size:0.85rem;font-weight:600;">Flash Standard ESP32 with esptool.py (Merged):</span>
             <div class="code-block">
-              <code>esptool.py --chip esp32c3 --baud 921600 write_flash 0x0 firmware-esp32c3-merged.bin</code>
-              <button class="copy-code-btn" onclick="copySnippet('esptool.py --chip esp32c3 --baud 921600 write_flash 0x0 firmware-esp32c3-merged.bin', this)">Copy</button>
-            </div>
-          </div>
-
-          <div style="display:flex;flex-direction:column;gap:0.4rem;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:0.85rem;font-weight:600;">Flash ESP32-S3 with esptool.py (Merged):</span>
-            </div>
-            <div class="code-block">
-              <code>esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 firmware-esp32s3-merged.bin</code>
-              <button class="copy-code-btn" onclick="copySnippet('esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 firmware-esp32s3-merged.bin', this)">Copy</button>
-            </div>
-          </div>
-
-          <div style="display:flex;flex-direction:column;gap:0.4rem;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:0.85rem;font-weight:600;">Flash ESP32-C5 with esptool.py (Merged):</span>
-            </div>
-            <div class="code-block">
-              <code>esptool.py --chip esp32c5 --baud 921600 write_flash 0x0 firmware-esp32c5-merged.bin</code>
-              <button class="copy-code-btn" onclick="copySnippet('esptool.py --chip esp32c5 --baud 921600 write_flash 0x0 firmware-esp32c5-merged.bin', this)">Copy</button>
+              <code id="binEsptoolCmd">esptool.py --chip esp32 --baud 921600 write_flash 0x0 firmware-esp32-merged.bin</code>
+              <button class="copy-code-btn" onclick="copySnippet(document.getElementById('binEsptoolCmd').innerText, this)">Copy</button>
             </div>
           </div>
         </div>
@@ -1950,6 +1826,99 @@
     </div>
   </div>
 
+  <!-- Dedicated Inspect Device Modal (OTA Banks + USB Serial Monitor) -->
+  <div id="inspectModal" class="modal-backdrop" onclick="onInspectBackdropClick(event)">
+    <div class="modal-window" onclick="event.stopPropagation()" style="max-width: 720px;">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span>🔍 Inspect Device</span>
+          <span class="brand-tag">USB Web Serial</span>
+        </div>
+        <button class="modal-close-btn" onclick="closeInspectModal()" title="Close dialog">✕</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button id="tabBtnInspectBanks" class="modal-tab-btn active" onclick="switchInspectTab('banks')">🔍 OTA Banks &amp; Firmware</button>
+        <button id="tabBtnInspectSerial" class="modal-tab-btn" onclick="switchInspectTab('serial')">💻 Serial Monitor</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab 1: USB OTA Bank Inspector & Switcher -->
+        <div id="inspectTabBanks">
+          <div style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);border-radius:0.5rem;padding:0.75rem 1rem;font-size:0.8rem;color:var(--text-muted);line-height:1.45;margin-bottom:0.85rem;">
+            Reads the partition table, <code>otadata</code> selector, and both firmware banks (<code>app0</code> &amp; <code>app1</code>) via the ESP32 ROM bootloader without erasing <code>nvs</code> or firmware, and lets you switch the active boot bank.
+          </div>
+
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-bottom:0.85rem;">
+            <button type="button" id="otaInspectBtn" class="install-action-btn" style="flex:1;min-width:210px;padding:0.65rem 1rem;font-size:0.875rem;" onclick="runOtaBankInspect()">
+              🔍 Connect &amp; Inspect ESP32
+            </button>
+            <button type="button" id="otaRebootBtn" class="admin-btn primary" style="display:none;padding:0.65rem 0.9rem;" onclick="rebootAndDisconnectOtaInspector()">
+              🔄 Reboot &amp; Disconnect
+            </button>
+            <button type="button" id="otaDisconnectBtn" class="admin-btn secondary" style="display:none;padding:0.65rem 0.9rem;" onclick="disconnectOtaInspector()">
+              ✕ Disconnect
+            </button>
+          </div>
+
+          <div id="otaInspectError" style="display:none;padding:0.6rem 0.85rem;border-radius:0.4rem;background:rgba(239,68,68,0.15);border:1px solid var(--danger);color:var(--danger);font-size:0.8rem;margin-bottom:0.75rem;"></div>
+
+          <div id="otaDeviceSummary" style="display:none;background:var(--card-bg, rgba(255,255,255,0.04));border:1px solid var(--card-border);border-radius:0.5rem;padding:0.75rem 1rem;font-size:0.8rem;margin-bottom:0.85rem;"></div>
+
+          <div id="otaBanksGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:0.75rem;margin-bottom:0.85rem;"></div>
+
+          <div id="otaInspectLog" style="display:none;background:#0b1120;border:1px solid var(--card-border);border-radius:0.45rem;padding:0.6rem 0.75rem;font-family:monospace;font-size:0.72rem;color:#94a3b8;max-height:130px;overflow-y:auto;white-space:pre-wrap;line-height:1.4;"></div>
+        </div>
+
+        <!-- Tab 2: Live USB Serial Monitor -->
+        <div id="inspectTabSerial" style="display:none;">
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem;">
+            <select id="serialBaudSelect" style="padding:0.45rem 0.65rem;border-radius:0.4rem;border:1px solid var(--card-border);background:var(--input-bg, var(--card-bg));color:var(--text-main);font-size:0.8rem;font-family:monospace;">
+              <option value="115200" selected>115200 baud</option>
+              <option value="74880">74880 baud</option>
+              <option value="921600">921600 baud</option>
+              <option value="9600">9600 baud</option>
+            </select>
+            <button type="button" id="serialConnectBtn" class="admin-btn primary" style="padding:0.45rem 0.85rem;font-size:0.82rem;" onclick="toggleSerialMonitor()">
+              🔌 Connect
+            </button>
+            <button type="button" id="serialResetBtn" class="admin-btn secondary" style="padding:0.45rem 0.85rem;font-size:0.82rem;" onclick="resetSerialDevice()" disabled title="Pulse RTS/EN to hardware-reset the ESP32">
+              🔄 Reset ESP32
+            </button>
+            <button type="button" class="admin-btn secondary" style="padding:0.45rem 0.75rem;font-size:0.82rem;" onclick="clearSerialMonitor()">
+              🧹 Clear
+            </button>
+            <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.78rem;color:var(--text-muted);cursor:pointer;margin-left:auto;">
+              <input type="checkbox" id="serialAutoScroll" checked /> Auto-scroll
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.78rem;color:var(--text-muted);cursor:pointer;">
+              <input type="checkbox" id="serialTimestamps" /> Timestamps
+            </label>
+          </div>
+
+          <div id="serialMonError" style="display:none;padding:0.55rem 0.8rem;border-radius:0.4rem;background:rgba(239,68,68,0.15);border:1px solid var(--danger);color:var(--danger);font-size:0.8rem;margin-bottom:0.65rem;"></div>
+
+          <pre id="serialMonitorOutput" style="margin:0 0 0.75rem 0;height:300px;overflow-y:auto;background:#0b1120;border:1px solid var(--card-border);border-radius:0.5rem;padding:0.7rem 0.85rem;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:0.75rem;line-height:1.45;color:#e2e8f0;white-space:pre-wrap;word-break:break-word;">[Serial Monitor] Click "Connect" to open a USB serial session at 115200 baud.</pre>
+
+          <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">
+            <input type="text" id="serialTxInput" placeholder="Transmit text or command to ESP32..." onkeydown="onSerialTxKeyDown(event)" style="flex:1;min-width:200px;padding:0.5rem 0.7rem;border-radius:0.4rem;border:1px solid var(--card-border);background:var(--input-bg, var(--card-bg));color:var(--text-main);font-family:monospace;font-size:0.82rem;" />
+            <select id="serialLineEnding" title="Line ending" style="padding:0.5rem 0.55rem;border-radius:0.4rem;border:1px solid var(--card-border);background:var(--input-bg, var(--card-bg));color:var(--text-main);font-size:0.78rem;">
+              <option value="nl" selected>NL (
+)</option>
+              <option value="crlf">CRLF (
+)</option>
+              <option value="cr">CR ()</option>
+              <option value="none">None</option>
+            </select>
+            <button type="button" id="serialSendBtn" class="admin-btn primary" style="padding:0.5rem 0.9rem;font-size:0.82rem;" onclick="sendSerialData()" disabled>
+              📤 Send
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings & Admin Modal -->
   <div id="settingsModal" class="modal-backdrop" onclick="onSettingsBackdropClick(event)">
     <div class="modal-window large" onclick="event.stopPropagation()">
@@ -1959,6 +1928,7 @@
           <span id="adminStatusBadge" class="brand-tag">Guest</span>
         </div>
         <div style="display:flex;align-items:center;gap:0.5rem;">
+          <button class="admin-btn secondary" onclick="exportData('json')" title="Export current station telemetry as JSON">⬇️ Export JSON</button>
           <button id="adminLogoutBtn" class="admin-btn secondary" style="display:none;" onclick="adminLogout()">Log Out</button>
           <button class="modal-close-btn" onclick="closeSettingsModal()" title="Close dialog">✕</button>
         </div>
@@ -2029,6 +1999,32 @@
                   <tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Loading fleet stations...</td></tr>
                 </tbody>
               </table>
+            </div>
+            <div id="adminArchivedStationsWrap" style="display:none; margin-top: 1.25rem; border-top: 1px solid var(--card-border); padding-top: 0.9rem;">
+              <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;" onclick="toggleArchivedStationsDrawer()">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                  <span style="font-size:0.85rem; font-weight:600; color:var(--text-muted);">Removed / Archived Stations</span>
+                  <span id="adminArchivedCountBadge" class="status-badge warn" style="font-size:0.68rem; padding:0.1rem 0.45rem;">0</span>
+                </div>
+                <span id="adminArchivedExpandIcon" style="font-size:0.8rem; color:var(--text-muted);">▶</span>
+              </div>
+              <div style="font-size:0.74rem; color:var(--text-muted); margin-top:0.25rem;">
+                Hidden from the dashboard; automatically restored if the device transmits telemetry again.
+              </div>
+              <div id="adminArchivedStationsDrawer" style="display:none; margin-top:0.75rem; overflow-x:auto;">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Station ID</th>
+                      <th>Description</th>
+                      <th>Last Seen</th>
+                      <th>Measurements</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminArchivedStationsTableBody"></tbody>
+                </table>
+              </div>
             </div>
           </div>
 
@@ -2256,7 +2252,7 @@
 
   <!-- Edit Station Configuration Modal -->
   <div id="editStationModal" class="modal-backdrop" onclick="onEditStationBackdropClick(event)">
-    <div class="modal-window" onclick="event.stopPropagation()" style="max-width: 520px;">
+    <div class="modal-window" onclick="event.stopPropagation()" style="max-width: 600px;">
       <div class="modal-header">
         <div class="modal-title">
           <span>⚙️ Configure Station</span>
@@ -2265,10 +2261,16 @@
         <button class="modal-close-btn" onclick="closeEditStationModal()" title="Close dialog">✕</button>
       </div>
 
-      <div class="modal-body" style="padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem;">
-        <div class="admin-input-group">
-          <label for="editStationDescInput">Station Description / Location</label>
-          <input type="text" id="editStationDescInput" placeholder="e.g. Office Desk, Lab 3, Rooftop Mast" />
+      <div class="modal-body" style="padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; max-height: 82vh; overflow-y: auto;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div class="admin-input-group">
+            <label for="editStationNameInput">Station Name (ID)</label>
+            <input type="text" id="editStationNameInput" maxlength="63" placeholder="e.g. 9E1-9, C702" />
+          </div>
+          <div class="admin-input-group">
+            <label for="editStationDescInput">Location / Description</label>
+            <input type="text" id="editStationDescInput" maxlength="127" placeholder="e.g. Office Desk, Lab 3" />
+          </div>
         </div>
 
         <div style="background: var(--card-bg, rgba(255,255,255,0.03)); border: 1px solid var(--card-border); border-radius: 0.5rem; padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.8rem;">
@@ -2279,6 +2281,31 @@
           <div style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Board Architecture:</span>
             <span id="editStationBoardDisplay">--</span>
+          </div>
+        </div>
+
+        <div style="border: 1px solid var(--card-border); border-radius: 0.5rem; padding: 0.85rem; background: rgba(16,185,129,0.03); display: flex; flex-direction: column; gap: 0.65rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <div style="font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem;">
+              <span>📶 Monitored Wi-Fi Networks</span>
+              <span style="font-size: 0.68rem; font-weight: 600; padding: 0.12rem 0.45rem; border-radius: 999px; background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3);">🔒 AES-256-GCM</span>
+            </div>
+            <span id="editStationConfigStatus" style="font-size: 0.72rem; color: var(--text-muted);">Loading...</span>
+          </div>
+
+          <div style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.4;">
+            Credentials are encrypted end-to-end using this station&apos;s device key. Changes are pulled by the node after its next telemetry upload.
+          </div>
+
+          <div id="editStationRemoteCfgWarning" style="display: none; padding: 0.5rem 0.75rem; border-radius: 0.35rem; background: rgba(245, 158, 11, 0.12); border: 1px solid #f59e0b; color: #d97706; font-size: 0.75rem; line-height: 1.4;">
+            ⚠️ <strong>Firmware v1.1.12+ Required for Remote Sync:</strong> This node is on <span id="editStationRemoteCfgFw">--</span>. Any changes saved here will be encrypted and queued until the node updates to v1.1.12 or newer.
+          </div>
+
+          <div id="editStationNetworksList" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <button type="button" id="editStationAddNetBtn" class="admin-btn secondary" style="padding: 0.35rem 0.7rem; font-size: 0.78rem;" onclick="addEditNetworkRow()">+ Add Wi-Fi Network</button>
+            <span style="font-size: 0.72rem; color: var(--text-muted);">Max 5 networks</span>
           </div>
         </div>
 
@@ -2301,7 +2328,7 @@
 
         <div class="admin-input-group">
           <label for="editStationTargetInput">Pinned OTA Target Version <span style="font-size:0.75rem; color:var(--text-muted); font-weight:normal;">(Optional)</span></label>
-          <input type="text" id="editStationTargetInput" placeholder="Leave blank for channel default, or enter e.g. 1.1.11" />
+          <input type="text" id="editStationTargetInput" placeholder="Leave blank for channel default, or enter e.g. 1.1.14" />
           <div style="font-size: 0.725rem; color: var(--text-muted); margin-top: 0.25rem;">
             Force node to a specific release tag. Leave empty to automatically follow Stable or Canary.
           </div>
@@ -2317,6 +2344,90 @@
     </div>
   </div>
 
+  <!-- Remove Station Modal -->
+  <div id="removeStationModal" class="modal-backdrop" onclick="onRemoveStationBackdropClick(event)">
+    <div class="modal-window" onclick="event.stopPropagation()" style="max-width: 520px;">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span>🗑️ Remove Station</span>
+          <span id="removeStationIdBadge" class="brand-tag" style="font-family: monospace;">--</span>
+        </div>
+        <button class="modal-close-btn" onclick="closeRemoveStationModal()" title="Close dialog">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 1.25rem; display: flex; flex-direction: column; gap: 0.9rem;">
+        <div style="font-size: 0.84rem; color: var(--text-muted); line-height: 1.45;">
+          Choose how to remove <strong id="removeStationNameText" style="color: var(--text-main);">--</strong>. If you keep its device token, the station will be added back automatically if it sends telemetry again.
+        </div>
+
+        <label style="display:flex; align-items:flex-start; gap:0.6rem; padding:0.7rem 0.85rem; border:1px solid var(--card-border); border-radius:0.5rem; cursor:pointer;">
+          <input type="radio" name="removeStationMode" value="hide" checked style="margin-top:0.2rem; cursor:pointer;" />
+          <div>
+            <div style="font-weight:600; font-size:0.85rem;">Remove from dashboard only (keep database history)</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:0.15rem;">Hides the station from the dashboard while retaining stored measurements. Automatically reappears on next signal.</div>
+          </div>
+        </label>
+
+        <label style="display:flex; align-items:flex-start; gap:0.6rem; padding:0.7rem 0.85rem; border:1px solid var(--card-border); border-radius:0.5rem; cursor:pointer;">
+          <input type="radio" name="removeStationMode" value="purge" style="margin-top:0.2rem; cursor:pointer;" />
+          <div>
+            <div style="font-weight:600; font-size:0.85rem;">Remove from dashboard &amp; purge telemetry data</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:0.15rem;">Deletes all measurements, scans, and summaries from the database, but allows the device to automatically rejoin if it transmits again.</div>
+          </div>
+        </label>
+
+        <label style="display:flex; align-items:flex-start; gap:0.6rem; padding:0.7rem 0.85rem; border:1px solid rgba(239,68,68,0.35); background:rgba(239,68,68,0.05); border-radius:0.5rem; cursor:pointer;">
+          <input type="radio" name="removeStationMode" value="permanent" style="margin-top:0.2rem; cursor:pointer;" />
+          <div>
+            <div style="font-weight:600; font-size:0.85rem; color:var(--danger);">Permanently delete station &amp; revoke token</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:0.15rem;">Removes all data and revokes device authentication (device must be re-registered to send data again).</div>
+          </div>
+        </label>
+
+        <div id="removeStationError" style="display:none; padding:0.5rem 0.75rem; border-radius:0.35rem; background:rgba(239,68,68,0.15); border:1px solid var(--danger); color:var(--danger); font-size:0.8rem;"></div>
+
+        <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:0.25rem;">
+          <button type="button" class="admin-btn secondary" onclick="closeRemoveStationModal()">Cancel</button>
+          <button type="button" id="removeStationConfirmBtn" class="admin-btn danger" onclick="submitRemoveStationModal()">Remove Station</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Remove Monitored Network Modal -->
+  <div id="removeNetworkModal" class="modal-backdrop" onclick="onRemoveNetworkBackdropClick(event)">
+    <div class="modal-window" onclick="event.stopPropagation()" style="max-width: 480px;">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span>📶 Remove Monitored Network</span>
+        </div>
+        <button class="modal-close-btn" onclick="closeRemoveNetworkModal()" title="Close dialog">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 1.25rem; display: flex; flex-direction: column; gap: 0.9rem;">
+        <div style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.45;">
+          Remove network <strong id="removeNetworkSsidText" style="color: var(--text-main);">--</strong> from station <strong id="removeNetworkStationText" style="color: var(--text-main); font-family: monospace;">--</strong>?
+        </div>
+        <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.45;">
+          If the station monitors this network (or any new Wi-Fi network) and submits measurements for it again later, it will be added back to the dashboard automatically.
+        </div>
+
+        <label style="display:flex; align-items:flex-start; gap:0.55rem; padding:0.7rem 0.85rem; border:1px solid var(--card-border); border-radius:0.5rem; cursor:pointer;">
+          <input type="checkbox" id="removeNetworkPurgeCheckbox" style="margin-top:0.2rem; cursor:pointer;" />
+          <div>
+            <div style="font-weight:600; font-size:0.84rem;">Also delete historical data from database</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:0.15rem;">Permanently removes stored latency measurements, daily summaries, and diagnostics for this SSID on this station.</div>
+          </div>
+        </label>
+
+        <div id="removeNetworkError" style="display:none; padding:0.5rem 0.75rem; border-radius:0.35rem; background:rgba(239,68,68,0.15); border:1px solid var(--danger); color:var(--danger); font-size:0.8rem;"></div>
+
+        <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:0.25rem;">
+          <button type="button" class="admin-btn secondary" onclick="closeRemoveNetworkModal()">Cancel</button>
+          <button type="button" id="removeNetworkConfirmBtn" class="admin-btn danger" onclick="submitRemoveNetworkModal()">Remove Network</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <footer>
     <span>Host: <strong id="hostIndicator">Cloudflare Worker</strong></span>
     <span>|</span>
@@ -2326,9 +2437,11 @@
     <span>|</span>
     <a href="javascript:void(0)" onclick="openFlashModal()" style="font-weight: 600; color: var(--primary);">⚡ Web Flasher</a>
     <span>|</span>
+    <a href="javascript:void(0)" onclick="openInspectModal()" style="font-weight: 600; color: var(--primary);">🔍 Inspect Device</a>
+    <span>|</span>
     <a href="javascript:void(0)" onclick="openSettingsModal()" style="font-weight: 600; color: var(--primary);">⚙️ Settings</a>
     <span>|</span>
-    <a href="https://github.com/flynn0/T18" target="_blank">Repository (flynn0/T18 v1.1.11)</a>
+    <a href="https://github.com/flynn0/T18" target="_blank">Repository (flynn0/T18 v1.1.14)</a>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -2442,9 +2555,52 @@
       }
     }
 
+    function openInspectModal(tab) {
+      const modal = document.getElementById("inspectModal");
+      if (modal) {
+        modal.classList.add("active");
+        document.body.style.overflow = "hidden";
+      }
+      switchInspectTab(tab || "banks");
+    }
+
+    function closeInspectModal() {
+      const modal = document.getElementById("inspectModal");
+      if (modal) {
+        modal.classList.remove("active");
+        document.body.style.overflow = "";
+      }
+      if (typeof disconnectOtaInspector === "function") {
+        disconnectOtaInspector();
+      }
+      if (typeof disconnectSerialMonitor === "function") {
+        disconnectSerialMonitor();
+      }
+    }
+
+    function onInspectBackdropClick(e) {
+      if (e.target && e.target.id === "inspectModal") {
+        closeInspectModal();
+      }
+    }
+
+    function switchInspectTab(tab) {
+      const tabs = [
+        { key: "banks", panel: "inspectTabBanks", btn: "tabBtnInspectBanks" },
+        { key: "serial", panel: "inspectTabSerial", btn: "tabBtnInspectSerial" }
+      ];
+      tabs.forEach(function(item) {
+        const el = document.getElementById(item.panel);
+        const btn = document.getElementById(item.btn);
+        if (el) el.style.display = (item.key === tab) ? "block" : "none";
+        if (btn) btn.classList.toggle("active", item.key === tab);
+      });
+    }
+
     document.addEventListener("keydown", function(e) {
       if (e.key === "Escape") {
         closeFlashModal();
+        closeInspectModal();
         closeSettingsModal();
       }
     });
@@ -2457,6 +2613,676 @@
         if (el) el.style.display = (t === tab) ? (t === "binaries" ? "flex" : "block") : "none";
         if (btn) btn.classList.toggle("active", t === tab);
       });
+    }
+
+    // =========================================================================
+    // USB Web Serial OTA Bank Inspector & Switcher (esptool-js)
+    // =========================================================================
+    let otaInspectorTransport = null;
+    let otaInspectorLoader = null;
+    let otaInspectorState = null;
+
+    function otaLog(msg) {
+      const logEl = document.getElementById("otaInspectLog");
+      if (!logEl) return;
+      logEl.style.display = "block";
+      logEl.textContent += msg + String.fromCharCode(10);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setOtaInspectError(msg) {
+      const errEl = document.getElementById("otaInspectError");
+      if (!errEl) return;
+      if (msg) {
+        errEl.innerText = msg;
+        errEl.style.display = "block";
+      } else {
+        errEl.innerText = "";
+        errEl.style.display = "none";
+      }
+    }
+
+    function updateOtaInspectorButtons(connected) {
+      const inspectBtn = document.getElementById("otaInspectBtn");
+      const rebootBtn = document.getElementById("otaRebootBtn");
+      const discBtn = document.getElementById("otaDisconnectBtn");
+      if (inspectBtn) {
+        inspectBtn.disabled = false;
+        inspectBtn.innerText = connected ? "↻ Re-Inspect Connected ESP32" : "🔍 Connect & Inspect ESP32";
+      }
+      if (rebootBtn) rebootBtn.style.display = connected ? "inline-flex" : "none";
+      if (discBtn) discBtn.style.display = connected ? "inline-flex" : "none";
+    }
+
+    async function disconnectOtaInspector() {
+      try {
+        if (otaInspectorTransport) {
+          await otaInspectorTransport.disconnect();
+        }
+      } catch (e) {}
+      otaInspectorTransport = null;
+      otaInspectorLoader = null;
+      updateOtaInspectorButtons(false);
+    }
+
+    async function rebootAndDisconnectOtaInspector() {
+      try {
+        if (otaInspectorLoader) {
+          otaLog("[USB] Resetting ESP32 into active bank...");
+          if (typeof otaInspectorLoader.after === "function") {
+            await otaInspectorLoader.after("hard_reset");
+          } else if (typeof otaInspectorLoader.hardReset === "function") {
+            await otaInspectorLoader.hardReset();
+          }
+        }
+      } catch (e) {
+        setOtaInspectError("Hard reset warning: " + (e && e.message ? e.message : String(e)));
+      } finally {
+        await disconnectOtaInspector();
+      }
+    }
+
+    // Matches ESP-IDF esp_rom_crc32_le(0xFFFFFFFF, &seq, 4)
+    function espOtaCrc32(seq) {
+      let crc = 0;
+      for (let i = 0; i < 4; i++) {
+        crc ^= (seq >>> (i * 8)) & 0xFF;
+        for (let j = 0; j < 8; j++) {
+          crc = (crc & 1) ? ((crc >>> 1) ^ 0xEDB88320) : (crc >>> 1);
+        }
+      }
+      return (~crc) >>> 0;
+    }
+
+    function readU32LE(bytes, off) {
+      return (bytes[off] | (bytes[off + 1] << 8) | (bytes[off + 2] << 16) | (bytes[off + 3] << 24)) >>> 0;
+    }
+
+    function writeU32LE(bytes, off, val) {
+      bytes[off] = val & 0xFF;
+      bytes[off + 1] = (val >>> 8) & 0xFF;
+      bytes[off + 2] = (val >>> 16) & 0xFF;
+      bytes[off + 3] = (val >>> 24) & 0xFF;
+    }
+
+    function parseEspPartitionTable(bytes) {
+      const res = { otadataAddr: 0xe000, app0Addr: 0x10000, app1Addr: 0x1F0000, foundTable: false };
+      if (!bytes || bytes.length < 32) return res;
+      for (let off = 0; off + 32 <= bytes.length; off += 32) {
+        if (bytes[off] !== 0xAA || bytes[off + 1] !== 0x50) break;
+        res.foundTable = true;
+        const pType = bytes[off + 2];
+        const pSub = bytes[off + 3];
+        const pAddr = readU32LE(bytes, off + 4);
+        if (pType === 0x01 && pSub === 0x00) res.otadataAddr = pAddr;
+        if (pType === 0x00 && pSub === 0x10) res.app0Addr = pAddr;
+        if (pType === 0x00 && pSub === 0x11) res.app1Addr = pAddr;
+      }
+      return res;
+    }
+
+    function parseOtaData(bytes) {
+      let best = null;
+      for (let sectorIdx = 0; sectorIdx < 2; sectorIdx++) {
+        const off = sectorIdx * 0x1000;
+        if (!bytes || off + 32 > bytes.length) continue;
+        const seq = readU32LE(bytes, off);
+        const state = readU32LE(bytes, off + 24);
+        const crc = readU32LE(bytes, off + 28);
+        const valid = (seq !== 0xFFFFFFFF && seq !== 0 && crc === espOtaCrc32(seq) && state !== 3 && state !== 4);
+        if (valid && (!best || seq > best.seq)) {
+          best = { seq: seq, state: state, sectorIdx: sectorIdx };
+        }
+      }
+      if (!best) {
+        return { activeSlot: 0, currentSeq: 0, activeSectorIdx: -1, erased: true };
+      }
+      return {
+        activeSlot: (best.seq - 1) % 2,
+        currentSeq: best.seq,
+        activeSectorIdx: best.sectorIdx,
+        erased: false
+      };
+    }
+
+    function decodeAsciiZ(bytes, start, end) {
+      let s = "";
+      for (let i = start; i < end && i < bytes.length; i++) {
+        if (bytes[i] === 0) break;
+        if (bytes[i] >= 32 && bytes[i] <= 126) s += String.fromCharCode(bytes[i]);
+      }
+      return s;
+    }
+
+    function parseAppBankInfo(bytes, label, address, slotIndex, verChunk) {
+      const info = {
+        slotIndex: slotIndex,
+        label: label,
+        address: address,
+        valid: false,
+        empty: false,
+        fwVersion: "",
+        isT18Firmware: false,
+        isKreierWifi: false,
+        compileDate: "",
+        compileTime: "",
+        idfVer: "",
+        projectName: "",
+        shaPrefix: ""
+      };
+      if (!bytes || bytes.length < 0x100) return info;
+
+      let allFF = true;
+      for (let i = 0; i < 64; i++) {
+        if (bytes[i] !== 0xFF) { allFF = false; break; }
+      }
+      if (allFF) {
+        info.empty = true;
+        return info;
+      }
+
+      const imgMagic = bytes[0];
+      const appDescMagic = readU32LE(bytes, 0x20);
+      if (imgMagic !== 0xE9 || appDescMagic !== 0xABCD5432) {
+        return info;
+      }
+
+      info.valid = true;
+      info.projectName = decodeAsciiZ(bytes, 0x50, 0x70);
+      info.compileTime = decodeAsciiZ(bytes, 0x70, 0x80);
+      info.compileDate = decodeAsciiZ(bytes, 0x80, 0x90);
+      info.idfVer = decodeAsciiZ(bytes, 0x90, 0xB0);
+
+      let sha = "";
+      for (let i = 0xB0; i < 0xB8; i++) {
+        sha += bytes[i].toString(16).padStart(2, "0");
+      }
+      info.shaPrefix = sha;
+
+      const scanBuf = verChunk || bytes;
+      let rawStr = "";
+      for (let i = 0; i < scanBuf.length; i++) {
+        rawStr += String.fromCharCode(scanBuf[i]);
+      }
+      if (rawStr.indexOf("flynn0/T18 Unified Firmware") !== -1) {
+        info.isT18Firmware = true;
+      } else if (rawStr.indexOf("kreier/wifi Unified Firmware") !== -1) {
+        info.isKreierWifi = true;
+      }
+      const verRe = new RegExp("\\x00(1\\.\\d+\\.\\d+(?:-[a-zA-Z0-9.]+)?)\\x00");
+      const m = verRe.exec(rawStr);
+      if (m && m[1]) {
+        info.fwVersion = m[1];
+      }
+      return info;
+    }
+
+    async function safeReadFlash(addr, size) {
+      const data = await otaInspectorLoader.readFlash(addr, size);
+      // ESP32 stub flasher sends a trailing 16-byte MD5 SLIP packet after ESP_READ_FLASH;
+      // esptool-js returns before reading it, which desynchronizes subsequent readFlash calls.
+      try {
+        await otaInspectorTransport.read(500);
+      } catch (e) {}
+      if (typeof otaInspectorTransport.drainInput === "function") {
+        try {
+          await otaInspectorTransport.drainInput(25, 100);
+        } catch (e) {}
+      }
+      return data;
+    }
+
+    function renderOtaInspectorState() {
+      const sumEl = document.getElementById("otaDeviceSummary");
+      const gridEl = document.getElementById("otaBanksGrid");
+      if (!sumEl || !gridEl || !otaInspectorState) return;
+
+      const st = otaInspectorState;
+      const activeLabel = st.activeSlot === 1 ? "app1 (ota_1)" : "app0 (ota_0)";
+      const opt0Label = "app0 (0x" + st.app0Addr.toString(16) + ") — " + (st.banks[0] && st.banks[0].valid ? (st.banks[0].fwVersion ? ("v" + st.banks[0].fwVersion) : "Valid Image") : "Empty");
+      const opt1Label = "app1 (0x" + st.app1Addr.toString(16) + ") — " + (st.banks[1] && st.banks[1].valid ? (st.banks[1].fwVersion ? ("v" + st.banks[1].fwVersion) : "Valid Image") : "Empty");
+      sumEl.style.display = "block";
+      sumEl.innerHTML =
+        '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;align-items:center;">' +
+          '<div><strong>Chip:</strong> <span style="color:var(--primary);">' + escapeHtml(st.chip) + '</span></div>' +
+          '<div><strong>Active Boot:</strong> <span style="color:#10b981;font-weight:700;">' + activeLabel + '</span> <span style="color:var(--text-muted);font-family:monospace;">(seq ' + st.currentSeq + ')</span></div>' +
+        '</div>' +
+        '<div style="margin-top:0.35rem;font-size:0.74rem;color:var(--text-muted);font-family:monospace;">' +
+          'otadata: 0x' + st.otadataAddr.toString(16) + ' | app0: 0x' + st.app0Addr.toString(16) + ' | app1: 0x' + st.app1Addr.toString(16) +
+        '</div>' +
+        '<div style="margin-top:0.65rem;padding-top:0.65rem;border-top:1px solid var(--card-border);display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">' +
+          '<label for="otaBootSelect" style="font-size:0.78rem;font-weight:600;color:var(--text-main);">Boot Partition:</label>' +
+          '<select id="otaBootSelect" style="flex:1;min-width:190px;padding:0.4rem 0.6rem;border-radius:0.4rem;border:1px solid var(--card-border);background:var(--input-bg, var(--card-bg));color:var(--text-main);font-size:0.8rem;font-family:monospace;">' +
+            '<option value="0"' + (st.activeSlot === 0 ? ' selected' : '') + '>' + escapeHtml(opt0Label) + '</option>' +
+            '<option value="1"' + (st.activeSlot === 1 ? ' selected' : '') + '>' + escapeHtml(opt1Label) + '</option>' +
+          '</select>' +
+          '<button type="button" class="admin-btn secondary" style="padding:0.4rem 0.75rem;font-size:0.78rem;" onclick="applySelectedBootPartition(false)">Set Boot</button>' +
+          '<button type="button" class="admin-btn primary" style="padding:0.4rem 0.75rem;font-size:0.78rem;" onclick="applySelectedBootPartition(true)">🔁 Set &amp; Reboot</button>' +
+        '</div>';
+
+      gridEl.innerHTML = st.banks.map(function(b) {
+        const isActive = (b.slotIndex === st.activeSlot);
+        const borderCol = isActive ? "#10b981" : "var(--card-border)";
+        const bgCol = isActive ? "rgba(16,185,129,0.06)" : "var(--card-bg, rgba(255,255,255,0.03))";
+        const badge = isActive
+          ? '<span style="font-size:0.68rem;font-weight:700;padding:0.15rem 0.45rem;border-radius:999px;background:rgba(16,185,129,0.18);color:#10b981;">● ACTIVE BOOT</span>'
+          : '<span style="font-size:0.68rem;font-weight:600;padding:0.15rem 0.45rem;border-radius:999px;background:rgba(148,163,184,0.16);color:var(--text-muted);">STANDBY</span>';
+
+        let bodyHtml = "";
+        if (b.valid) {
+          const brandPrefix = b.isKreierWifi ? "kreier/wifi" : "flynn0/T18";
+          const fwTitle = b.fwVersion
+            ? (brandPrefix + ' v' + escapeHtml(b.fwVersion))
+            : ((b.isT18Firmware || b.isKreierWifi) ? (brandPrefix + " (version unknown)") : escapeHtml(b.projectName || "Valid ESP32 Image"));
+          bodyHtml =
+            '<div style="font-weight:700;font-size:0.95rem;color:var(--text-main);margin:0.45rem 0 0.25rem 0;">' + fwTitle + '</div>' +
+            '<div style="font-size:0.74rem;color:var(--text-muted);line-height:1.5;font-family:monospace;">' +
+              'Built: ' + escapeHtml(b.compileDate + " " + b.compileTime) + '<br/>' +
+              'IDF: ' + escapeHtml(b.idfVer || "--") + ' | SHA: ' + escapeHtml(b.shaPrefix || "--") +
+            '</div>';
+        } else if (b.empty) {
+          bodyHtml = '<div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.5rem;">Empty / Erased (no OTA firmware written to this bank yet)</div>';
+        } else {
+          bodyHtml = '<div style="font-size:0.82rem;color:#f59e0b;margin-top:0.5rem;">No valid ESP32 app image found at 0x' + b.address.toString(16) + '</div>';
+        }
+
+        let actionHtml = "";
+        if (!isActive) {
+          const btnClass = b.valid ? "admin-btn primary" : "admin-btn secondary";
+          const btnLabel = b.valid ? ("🔁 Switch Boot to " + escapeHtml(b.label)) : ("⚠️ Force Boot to " + escapeHtml(b.label));
+          actionHtml =
+            '<button type="button" class="' + btnClass + '" style="margin-top:0.75rem;width:100%;padding:0.45rem 0.75rem;font-size:0.8rem;" onclick="switchOtaBank(' + b.slotIndex + ', false)">' +
+              btnLabel +
+            '</button>';
+        }
+
+        return '<div style="border:1.5px solid ' + borderCol + ';background:' + bgCol + ';border-radius:0.5rem;padding:0.85rem;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">' +
+            '<strong style="font-family:monospace;font-size:0.9rem;">' + escapeHtml(b.label) + ' <span style="font-weight:normal;font-size:0.75rem;color:var(--text-muted);">(0x' + b.address.toString(16) + ')</span></strong>' +
+            badge +
+          '</div>' +
+          bodyHtml +
+          actionHtml +
+        '</div>';
+      }).join("");
+    }
+
+    function applySelectedBootPartition(autoReboot) {
+      const sel = document.getElementById("otaBootSelect");
+      if (!sel) return;
+      const targetSlot = parseInt(sel.value, 10) === 1 ? 1 : 0;
+      switchOtaBank(targetSlot, !!autoReboot);
+    }
+
+    async function runOtaBankInspect() {
+      setOtaInspectError("");
+      if (!("serial" in navigator)) {
+        setOtaInspectError("Web Serial API is not supported in this browser. Use Chrome, Edge, Brave, or Opera on desktop.");
+        return;
+      }
+
+      const inspectBtn = document.getElementById("otaInspectBtn");
+      const logEl = document.getElementById("otaInspectLog");
+      if (logEl) { logEl.textContent = ""; logEl.style.display = "block"; }
+      if (inspectBtn) {
+        inspectBtn.disabled = true;
+        inspectBtn.innerText = "Connecting...";
+      }
+
+      try {
+        if (typeof disconnectSerialMonitor === "function") {
+          await disconnectSerialMonitor();
+        }
+        if (!otaInspectorLoader || !otaInspectorTransport) {
+          otaLog("[USB] Loading esptool-js v0.7.1...");
+          const esptool = await import("https://cdn.jsdelivr.net/npm/esptool-js@0.7.1/bundle.js");
+          const port = await navigator.serial.requestPort();
+          otaInspectorTransport = new esptool.Transport(port, false);
+          const term = {
+            clean: function() {},
+            writeLine: function(data) { if (data && String(data).trim()) otaLog(String(data).trim()); },
+            write: function(data) {
+              const el = document.getElementById("otaInspectLog");
+              if (el && data) {
+                el.style.display = "block";
+                el.textContent += String(data);
+                el.scrollTop = el.scrollHeight;
+              }
+            }
+          };
+          otaInspectorLoader = new esptool.ESPLoader({
+            transport: otaInspectorTransport,
+            baudrate: 115200,
+            romBaudrate: 115200,
+            terminal: term
+          });
+          otaLog("[USB] Syncing with ESP32 ROM bootloader (if it pauses, briefly hold BOOT/IO0)...");
+          await otaInspectorLoader.main("default_reset");
+        }
+
+        const chipName = (otaInspectorLoader.chip && otaInspectorLoader.chip.CHIP_NAME) || otaInspectorLoader.chipName || "ESP32";
+        otaLog("[USB] Connected to " + chipName + ". Reading partition table (0x8000)...");
+        const partBytes = await safeReadFlash(0x8000, 0x1000);
+        const parts = parseEspPartitionTable(partBytes);
+        otaLog("[USB] Partitions: otadata=0x" + parts.otadataAddr.toString(16) + ", app0=0x" + parts.app0Addr.toString(16) + ", app1=0x" + parts.app1Addr.toString(16));
+
+        otaLog("[USB] Reading otadata (0x" + parts.otadataAddr.toString(16) + ")...");
+        const otaBytes = await safeReadFlash(parts.otadataAddr, 0x2000);
+        const otaInfo = parseOtaData(otaBytes);
+
+        otaLog("[USB] Inspecting app0 header (0x" + parts.app0Addr.toString(16) + ")...");
+        const app0Hdr = await safeReadFlash(parts.app0Addr, 0x1000);
+        let app0VerChunk = null;
+        if (app0Hdr && app0Hdr.length >= 0x100 && app0Hdr[0] === 0xE9 && readU32LE(app0Hdr, 0x20) === 0xABCD5432) {
+          otaLog("[USB] Reading app0 version metadata...");
+          app0VerChunk = await safeReadFlash(parts.app0Addr + 0x2000, 0x4000);
+        }
+        const app0Info = parseAppBankInfo(app0Hdr, "app0", parts.app0Addr, 0, app0VerChunk);
+
+        otaLog("[USB] Inspecting app1 header (0x" + parts.app1Addr.toString(16) + ")...");
+        const app1Hdr = await safeReadFlash(parts.app1Addr, 0x1000);
+        let app1VerChunk = null;
+        if (app1Hdr && app1Hdr.length >= 0x100 && app1Hdr[0] === 0xE9 && readU32LE(app1Hdr, 0x20) === 0xABCD5432) {
+          otaLog("[USB] Reading app1 version metadata...");
+          app1VerChunk = await safeReadFlash(parts.app1Addr + 0x2000, 0x4000);
+        }
+        const app1Info = parseAppBankInfo(app1Hdr, "app1", parts.app1Addr, 1, app1VerChunk);
+
+        otaInspectorState = {
+          chip: chipName,
+          otadataAddr: parts.otadataAddr,
+          app0Addr: parts.app0Addr,
+          app1Addr: parts.app1Addr,
+          activeSlot: otaInfo.activeSlot,
+          currentSeq: otaInfo.currentSeq,
+          activeSectorIdx: otaInfo.activeSectorIdx,
+          banks: [app0Info, app1Info]
+        };
+
+        renderOtaInspectorState();
+        updateOtaInspectorButtons(true);
+        otaLog("[Done] Inspection complete. Active boot bank: " + (otaInfo.activeSlot === 1 ? "app1" : "app0"));
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setOtaInspectError("Inspection failed: " + msg);
+        otaLog("[Error] " + msg);
+        await disconnectOtaInspector();
+      }
+    }
+
+    async function switchOtaBank(targetSlot, autoReboot) {
+      if (!otaInspectorLoader || !otaInspectorState) return;
+      const targetLabel = targetSlot === 1 ? "app1" : "app0";
+      const targetBank = otaInspectorState.banks && otaInspectorState.banks[targetSlot];
+      const warnInvalid = (!targetBank || !targetBank.valid)
+        ? (String.fromCharCode(10, 10) + "WARNING: " + targetLabel + " does not appear to contain a valid ESP32 firmware image! Booting it may fail.")
+        : "";
+      if (!confirm("Set active boot partition to " + targetLabel + "?" + (autoReboot ? " The ESP32 will reboot immediately." : "") + " Your NVS settings and both firmware banks remain intact." + warnInvalid)) {
+        return;
+      }
+
+      setOtaInspectError("");
+      try {
+        let nextSeq = Math.max(1, (otaInspectorState.currentSeq || 0) + 1);
+        if ((nextSeq - 1) % 2 !== targetSlot) {
+          nextSeq += 1;
+        }
+        const targetSectorIdx = (otaInspectorState.activeSectorIdx === 0) ? 1 : 0;
+        const targetAddr = otaInspectorState.otadataAddr + targetSectorIdx * 0x1000;
+
+        const sector = new Uint8Array(0x1000);
+        sector.fill(0xFF);
+        writeU32LE(sector, 0, nextSeq);
+        writeU32LE(sector, 24, 0xFFFFFFFF);
+        writeU32LE(sector, 28, espOtaCrc32(nextSeq));
+
+        otaLog("[Switch] Writing otadata sector " + targetSectorIdx + " (0x" + targetAddr.toString(16) + ") with ota_seq=" + nextSeq + " -> " + targetLabel + "...");
+        await otaInspectorLoader.writeFlash({
+          fileArray: [{ data: sector, address: targetAddr }],
+          flashSize: "keep",
+          flashMode: "keep",
+          flashFreq: "keep",
+          eraseAll: false,
+          compress: true
+        });
+
+        const verifyBytes = await safeReadFlash(otaInspectorState.otadataAddr, 0x2000);
+        const verified = parseOtaData(verifyBytes);
+        otaInspectorState.activeSlot = verified.activeSlot;
+        otaInspectorState.currentSeq = verified.currentSeq;
+        otaInspectorState.activeSectorIdx = verified.activeSectorIdx;
+        renderOtaInspectorState();
+        otaLog("[Success] Boot partition set to " + (verified.activeSlot === 1 ? "app1" : "app0") + " (seq " + verified.currentSeq + ").");
+        if (autoReboot) {
+          await rebootAndDisconnectOtaInspector();
+        } else {
+          otaLog("[Info] Click 'Reboot & Disconnect' to boot into " + (verified.activeSlot === 1 ? "app1" : "app0") + ".");
+        }
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setOtaInspectError("Bank switch failed: " + msg);
+        otaLog("[Error] " + msg);
+      }
+    }
+
+    // =========================================================================
+    // Live USB Web Serial Monitor (RX / TX / Hardware Reset)
+    // =========================================================================
+    let serialMonPort = null;
+    let serialMonReader = null;
+    let serialMonKeepReading = false;
+    let serialMonAtLineStart = true;
+
+    function setSerialMonError(msg) {
+      const el = document.getElementById("serialMonError");
+      if (!el) return;
+      if (msg) {
+        el.innerText = msg;
+        el.style.display = "block";
+      } else {
+        el.innerText = "";
+        el.style.display = "none";
+      }
+    }
+
+    function updateSerialMonButtons(connected) {
+      const connBtn = document.getElementById("serialConnectBtn");
+      const resetBtn = document.getElementById("serialResetBtn");
+      const sendBtn = document.getElementById("serialSendBtn");
+      const baudSel = document.getElementById("serialBaudSelect");
+      if (connBtn) {
+        connBtn.innerText = connected ? "✕ Disconnect" : "🔌 Connect";
+        connBtn.className = connected ? "admin-btn danger" : "admin-btn primary";
+      }
+      if (resetBtn) resetBtn.disabled = !connected;
+      if (sendBtn) sendBtn.disabled = !connected;
+      if (baudSel) baudSel.disabled = connected;
+    }
+
+    function formatSerialTimestamp() {
+      const d = new Date();
+      return "[" +
+        String(d.getHours()).padStart(2, "0") + ":" +
+        String(d.getMinutes()).padStart(2, "0") + ":" +
+        String(d.getSeconds()).padStart(2, "0") + "." +
+        String(d.getMilliseconds()).padStart(3, "0") + "] ";
+    }
+
+    function appendSerialOutput(chunk) {
+      const out = document.getElementById("serialMonitorOutput");
+      if (!out || !chunk) return;
+      const showTs = document.getElementById("serialTimestamps") && document.getElementById("serialTimestamps").checked;
+      const LF = String.fromCharCode(10);
+      const CR = String.fromCharCode(13);
+      let normalized = chunk.split(CR + LF).join(LF).split(CR).join(LF);
+      let textToAdd = normalized;
+
+      if (showTs) {
+        let built = "";
+        for (let i = 0; i < normalized.length; i++) {
+          const ch = normalized.charAt(i);
+          if (serialMonAtLineStart) {
+            built += formatSerialTimestamp();
+            serialMonAtLineStart = false;
+          }
+          built += ch;
+          if (ch === LF) {
+            serialMonAtLineStart = true;
+          }
+        }
+        textToAdd = built;
+      } else {
+        serialMonAtLineStart = normalized.endsWith(LF);
+      }
+
+      let combined = out.textContent + textToAdd;
+      if (combined.length > 100000) {
+        combined = combined.slice(combined.length - 85000);
+      }
+      out.textContent = combined;
+
+      const autoScroll = document.getElementById("serialAutoScroll");
+      if (!autoScroll || autoScroll.checked) {
+        out.scrollTop = out.scrollHeight;
+      }
+    }
+
+    function clearSerialMonitor() {
+      const out = document.getElementById("serialMonitorOutput");
+      if (out) out.textContent = "";
+      serialMonAtLineStart = true;
+    }
+
+    function onSerialTxKeyDown(e) {
+      if (e && e.key === "Enter") {
+        e.preventDefault();
+        sendSerialData();
+      }
+    }
+
+    async function toggleSerialMonitor() {
+      if (serialMonPort) {
+        await disconnectSerialMonitor();
+        return;
+      }
+      setSerialMonError("");
+      if (!("serial" in navigator)) {
+        setSerialMonError("Web Serial API is not supported in this browser. Use Chrome, Edge, Brave, or Opera on desktop.");
+        return;
+      }
+
+      try {
+        if (typeof disconnectOtaInspector === "function") {
+          await disconnectOtaInspector();
+        }
+        const baudSel = document.getElementById("serialBaudSelect");
+        const baudRate = baudSel ? (parseInt(baudSel.value, 10) || 115200) : 115200;
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: baudRate });
+        serialMonPort = port;
+        serialMonKeepReading = true;
+        updateSerialMonButtons(true);
+        appendSerialOutput(String.fromCharCode(10) + "[Serial Monitor] Connected at " + baudRate + " baud." + String.fromCharCode(10));
+        readSerialMonitorLoop();
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setSerialMonError("Failed to open serial port: " + msg);
+        await disconnectSerialMonitor();
+      }
+    }
+
+    async function readSerialMonitorLoop() {
+      const decoder = new TextDecoder("utf-8", { fatal: false });
+      while (serialMonPort && serialMonPort.readable && serialMonKeepReading) {
+        try {
+          serialMonReader = serialMonPort.readable.getReader();
+          while (serialMonKeepReading) {
+            const result = await serialMonReader.read();
+            if (result.done) break;
+            if (result.value && result.value.length > 0) {
+              appendSerialOutput(decoder.decode(result.value, { stream: true }));
+            }
+          }
+        } catch (err) {
+          if (serialMonKeepReading) {
+            const msg = err && err.message ? err.message : String(err);
+            appendSerialOutput(String.fromCharCode(10) + "[Serial read error: " + msg + "]" + String.fromCharCode(10));
+            if (msg.toLowerCase().indexOf("lost") !== -1 || msg.toLowerCase().indexOf("disconnect") !== -1) {
+              break;
+            }
+          }
+        } finally {
+          if (serialMonReader) {
+            try { serialMonReader.releaseLock(); } catch (e) {}
+            serialMonReader = null;
+          }
+        }
+      }
+      if (serialMonKeepReading) {
+        await disconnectSerialMonitor();
+      }
+    }
+
+    async function disconnectSerialMonitor() {
+      serialMonKeepReading = false;
+      if (serialMonReader) {
+        try { await serialMonReader.cancel(); } catch (e) {}
+        try { serialMonReader.releaseLock(); } catch (e) {}
+        serialMonReader = null;
+      }
+      if (serialMonPort) {
+        const portToClose = serialMonPort;
+        serialMonPort = null;
+        try { await portToClose.close(); } catch (e) {}
+        appendSerialOutput(String.fromCharCode(10) + "[Serial Monitor] Disconnected." + String.fromCharCode(10));
+      }
+      updateSerialMonButtons(false);
+    }
+
+    async function sendSerialData() {
+      if (!serialMonPort || !serialMonPort.writable) return;
+      const input = document.getElementById("serialTxInput");
+      const endingSel = document.getElementById("serialLineEnding");
+      if (!input) return;
+
+      const text = input.value;
+      const ending = endingSel ? endingSel.value : "nl";
+      const LF = String.fromCharCode(10);
+      const CR = String.fromCharCode(13);
+      let suffix = "";
+      if (ending === "nl") suffix = LF;
+      else if (ending === "crlf") suffix = CR + LF;
+      else if (ending === "cr") suffix = CR;
+
+      let writer = null;
+      try {
+        writer = serialMonPort.writable.getWriter();
+        const encoded = new TextEncoder().encode(text + suffix);
+        await writer.write(encoded);
+        appendSerialOutput("> " + text + LF);
+        input.value = "";
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setSerialMonError("Transmit failed: " + msg);
+      } finally {
+        if (writer) {
+          try { writer.releaseLock(); } catch (e) {}
+        }
+      }
+    }
+
+    async function resetSerialDevice() {
+      if (!serialMonPort) return;
+      setSerialMonError("");
+      try {
+        appendSerialOutput(String.fromCharCode(10) + "[Serial Monitor] Resetting ESP32 (RTS/EN pulse)..." + String.fromCharCode(10));
+        await serialMonPort.setSignals({ dataTerminalReady: false, requestToSend: true });
+        await new Promise(function(resolve) { setTimeout(resolve, 120); });
+        await serialMonPort.setSignals({ dataTerminalReady: false, requestToSend: false });
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setSerialMonError("Reset failed: " + msg);
+      }
     }
 
     function checkSerialSupport() {
@@ -2477,11 +3303,66 @@
       }
     }
 
+    const FLASH_TARGET_SPECS = {
+      esp32: {
+        name: "Standard ESP32 (Xtensa)",
+        shortName: "ESP32",
+        desc: "For LILYGO TTGO T18, LILYGO T8, ESP32 DevKit V1, and custom WROOM / WROVER modules. Includes Classic Bluetooth + BLE.",
+        chipArg: "esp32",
+        manifestUpdate: "manifest-esp32-update.json",
+        manifestClean: "manifest-esp32.json",
+        fwFile: "firmware.bin",
+        partFile: "partitions.bin",
+        bootFile: "bootloader.bin",
+        bootOffset: "0x1000",
+        mergedFile: "firmware-esp32-merged.bin"
+      },
+      c3: {
+        name: "ESP32-C3 Super Mini (RISC-V)",
+        shortName: "ESP32-C3",
+        desc: "For ESP32-C3 Super Mini, C3 DevKit, and compact RISC-V nodes. GPIO 8 active-low status LED, lightweight build without Classic Bluetooth.",
+        chipArg: "esp32c3",
+        manifestUpdate: "manifest-c3-update.json",
+        manifestClean: "manifest-c3.json",
+        fwFile: "firmware-c3.bin",
+        partFile: "partitions-c3.bin",
+        bootFile: "bootloader-c3.bin",
+        bootOffset: "0x0",
+        mergedFile: "firmware-esp32c3-merged.bin"
+      },
+      s3: {
+        name: "ESP32-S3 (Xtensa Dual-Core)",
+        shortName: "ESP32-S3",
+        desc: "For ESP32-S3 DevKit, LILYGO T-Display S3, and high-performance S3 nodes. Native USB CDC, BLE (Classic BT omitted).",
+        chipArg: "esp32s3",
+        manifestUpdate: "manifest-s3-update.json",
+        manifestClean: "manifest-s3.json",
+        fwFile: "firmware-s3.bin",
+        partFile: "partitions-s3.bin",
+        bootFile: "bootloader-s3.bin",
+        bootOffset: "0x0",
+        mergedFile: "firmware-esp32s3-merged.bin"
+      },
+      c5: {
+        name: "ESP32-C5 (Wi-Fi 6 / 2.4 & 5 GHz)",
+        shortName: "ESP32-C5",
+        desc: "For ESP32-C5 dual-band nodes. 2.4 GHz + 5 GHz spectrum analyzer, 802.11ax Wi-Fi 6, RISC-V single-core.",
+        chipArg: "esp32c5",
+        manifestUpdate: "manifest-c5-update.json",
+        manifestClean: "manifest-c5.json",
+        fwFile: "firmware-c5.bin",
+        partFile: "partitions-c5.bin",
+        bootFile: "bootloader-c5.bin",
+        bootOffset: "0x0",
+        mergedFile: "firmware-esp32c5-merged.bin"
+      }
+    };
+
     let currentFlashTarget = "esp32";
     let currentFlashMode = "update";
 
     window.setFlashTarget = function(target) {
-      currentFlashTarget = target;
+      currentFlashTarget = FLASH_TARGET_SPECS[target] ? target : "esp32";
       updateFlasherUI();
     };
 
@@ -2491,39 +3372,18 @@
     };
 
     function updateFlasherUI() {
-      const installBtn = document.getElementById("espWebInstallBtn");
-      const activateBtn = document.getElementById("espActivateBtn");
-      const lblTargetEsp32 = document.getElementById("targetEsp32Label");
-      const lblTargetC3 = document.getElementById("targetC3Label");
-      const lblTargetS3 = document.getElementById("targetS3Label");
-      const lblTargetC5 = document.getElementById("targetC5Label");
-      const lblModeUpdate = document.getElementById("modeUpdateLabel");
-      const lblModeClean = document.getElementById("modeCleanLabel");
-      const summaryTarget = document.getElementById("summaryTargetName");
-      const summaryMode = document.getElementById("summaryModeName");
-      const summaryManifest = document.getElementById("summaryManifestName");
-
+      const spec = FLASH_TARGET_SPECS[currentFlashTarget] || FLASH_TARGET_SPECS.esp32;
       const isClean = (currentFlashMode === "clean");
 
-      // Reset all target labels styling
-      [lblTargetEsp32, lblTargetC3, lblTargetS3, lblTargetC5].forEach(function(lbl) {
-        if (lbl) {
-          lbl.style.border = "1px solid var(--border)";
-          lbl.style.background = "transparent";
-        }
-      });
+      const selWeb = document.getElementById("flashTargetSelect");
+      const selBin = document.getElementById("binTargetSelect");
+      const descEl = document.getElementById("flashTargetDesc");
+      if (selWeb && selWeb.value !== currentFlashTarget) selWeb.value = currentFlashTarget;
+      if (selBin && selBin.value !== currentFlashTarget) selBin.value = currentFlashTarget;
+      if (descEl) descEl.innerText = spec.desc;
 
-      // Highlight active target label
-      let activeTargetLbl = lblTargetEsp32;
-      if (currentFlashTarget === "c3") activeTargetLbl = lblTargetC3;
-      else if (currentFlashTarget === "s3") activeTargetLbl = lblTargetS3;
-      else if (currentFlashTarget === "c5") activeTargetLbl = lblTargetC5;
-      if (activeTargetLbl) {
-        activeTargetLbl.style.border = "2px solid var(--accent)";
-        activeTargetLbl.style.background = "rgba(56,189,248,0.08)";
-      }
-
-      // Update styling for Step 2 (Flashing Mode)
+      const lblModeUpdate = document.getElementById("modeUpdateLabel");
+      const lblModeClean = document.getElementById("modeCleanLabel");
       if (isClean) {
         if (lblModeClean) {
           lblModeClean.style.border = "2px solid var(--accent)";
@@ -2544,88 +3404,62 @@
         }
       }
 
-      let manifestFile = "";
-      let buttonHtml = "";
-      let targetName = "Standard ESP32 (Xtensa)";
+      const manifestFile = isClean ? spec.manifestClean : spec.manifestUpdate;
+      const buttonHtml = isClean
+        ? ("🧹 Connect " + spec.shortName + " &amp; Clean Install")
+        : ("⚡ Connect " + spec.shortName + " &amp; Update Firmware (Keep Settings)");
 
-      if (currentFlashTarget === "c3") {
-        targetName = "ESP32-C3 Super Mini (RISC-V)";
-        if (isClean) {
-          manifestFile = "manifest-c3.json";
-          buttonHtml = "🧹 Connect ESP32-C3 &amp; Clean Install";
-        } else {
-          manifestFile = "manifest-c3-update.json";
-          buttonHtml = "⚡ Connect ESP32-C3 &amp; Update Firmware (Keep Settings)";
-        }
-      } else if (currentFlashTarget === "s3") {
-        targetName = "ESP32-S3 (Xtensa Dual-Core)";
-        if (isClean) {
-          manifestFile = "manifest-s3.json";
-          buttonHtml = "🧹 Connect ESP32-S3 &amp; Clean Install";
-        } else {
-          manifestFile = "manifest-s3-update.json";
-          buttonHtml = "⚡ Connect ESP32-S3 &amp; Update Firmware (Keep Settings)";
-        }
-      } else if (currentFlashTarget === "c5") {
-        targetName = "ESP32-C5 (Wi-Fi 6 / 2.4 &amp; 5 GHz)";
-        if (isClean) {
-          manifestFile = "manifest-c5.json";
-          buttonHtml = "🧹 Connect ESP32-C5 &amp; Clean Install";
-        } else {
-          manifestFile = "manifest-c5-update.json";
-          buttonHtml = "⚡ Connect ESP32-C5 &amp; Update Firmware (Keep Settings)";
-        }
-      } else {
-        targetName = "Standard ESP32 (Xtensa)";
-        if (isClean) {
-          manifestFile = "manifest-esp32.json";
-          buttonHtml = "🧹 Connect ESP32 &amp; Clean Install";
-        } else {
-          manifestFile = "manifest-esp32-update.json";
-          buttonHtml = "⚡ Connect ESP32 &amp; Update Firmware (Keep Settings)";
-        }
-      }
-
-      if (summaryTarget) summaryTarget.innerText = targetName;
+      const summaryTarget = document.getElementById("summaryTargetName");
+      const summaryMode = document.getElementById("summaryModeName");
+      const summaryManifest = document.getElementById("summaryManifestName");
+      if (summaryTarget) summaryTarget.innerText = spec.name;
       if (summaryMode) summaryMode.innerText = isClean ? "Clean Install (Full Flash)" : "Update Firmware (Keep Settings)";
       if (summaryManifest) summaryManifest.innerText = manifestFile;
 
       const wrapper = document.querySelector(".install-button-wrapper");
       if (wrapper) {
-        const fullManifestPath = basePath + manifestFile;
+        const fullManifestPath = basePath + manifestFile + "?v=1.1.14";
         wrapper.innerHTML = '<esp-web-install-button id="espWebInstallBtn" manifest="' + fullManifestPath + '">' +
           '<button slot="activate" id="espActivateBtn" class="flash-btn primary" style="font-size:1.05rem;padding:0.85rem 1.75rem;border-radius:0.5rem;box-shadow:0 4px 14px rgba(56,189,248,0.3);display:inline-flex;align-items:center;gap:0.5rem;cursor:pointer;">' +
             buttonHtml +
           '</button>' +
         '</esp-web-install-button>';
       }
+
+      // Update Direct Downloads & CLI section dynamically for the selected model
+      const setLink = function(id, file) {
+        const el = document.getElementById(id);
+        if (el) {
+          el.href = basePath + "firmware/" + file + "?v=1.1.14";
+          el.setAttribute("download", file);
+          el.innerText = "⬇️ " + file;
+        }
+      };
+      setLink("dlFirmwareBin", spec.fwFile);
+      setLink("dlPartitionsBin", spec.partFile);
+      setLink("dlBootloaderBin", spec.bootFile);
+      setLink("dlBootApp0Bin", "boot_app0.bin");
+      setLink("dlMergedBin", spec.mergedFile);
+
+      const fwTitle = document.getElementById("dlFirmwareTitle");
+      const partTitle = document.getElementById("dlPartitionsTitle");
+      const bootTitle = document.getElementById("dlBootloaderTitle");
+      const bootOff = document.getElementById("dlBootloaderOffset");
+      const mergedTitle = document.getElementById("dlMergedTitle");
+      const cliTitle = document.getElementById("binEsptoolTitle");
+      const cliCmd = document.getElementById("binEsptoolCmd");
+
+      if (fwTitle) fwTitle.innerText = spec.shortName + " Application Firmware";
+      if (partTitle) partTitle.innerText = spec.shortName + " Partition Table";
+      if (bootTitle) bootTitle.innerText = spec.shortName + " Bootloader";
+      if (bootOff) bootOff.innerText = "Offset: " + spec.bootOffset + " (bootloader)";
+      if (mergedTitle) mergedTitle.innerText = "Unified Merged Binary (" + spec.shortName + " Full Flash)";
+      if (cliTitle) cliTitle.innerText = "Flash " + spec.shortName + " with esptool.py (Merged):";
+      if (cliCmd) cliCmd.innerText = "esptool.py --chip " + spec.chipArg + " --baud 921600 write_flash 0x0 " + spec.mergedFile;
     }
 
     function updateFlashManifestUrls() {
       updateFlasherUI();
-      const links = [
-        { id: "dlFirmwareBin", file: "firmware.bin" },
-        { id: "dlPartitionsBin", file: "partitions.bin" },
-        { id: "dlBootloaderBin", file: "bootloader.bin" },
-        { id: "dlBootApp0Bin", file: "boot_app0.bin" },
-        { id: "dlMergedBin", file: "firmware-esp32-merged.bin" },
-        { id: "dlC3FirmwareBin", file: "firmware-c3.bin" },
-        { id: "dlC3PartitionsBin", file: "partitions-c3.bin" },
-        { id: "dlC3BootloaderBin", file: "bootloader-c3.bin" },
-        { id: "dlC3MergedBin", file: "firmware-esp32c3-merged.bin" },
-        { id: "dlS3FirmwareBin", file: "firmware-s3.bin" },
-        { id: "dlS3PartitionsBin", file: "partitions-s3.bin" },
-        { id: "dlS3BootloaderBin", file: "bootloader-s3.bin" },
-        { id: "dlS3MergedBin", file: "firmware-esp32s3-merged.bin" },
-        { id: "dlC5FirmwareBin", file: "firmware-c5.bin" },
-        { id: "dlC5PartitionsBin", file: "partitions-c5.bin" },
-        { id: "dlC5BootloaderBin", file: "bootloader-c5.bin" },
-        { id: "dlC5MergedBin", file: "firmware-esp32c5-merged.bin" }
-      ];
-      links.forEach(function(l) {
-        const el = document.getElementById(l.id);
-        if (el) el.href = basePath + "firmware/" + l.file;
-      });
     }
 
     function copySnippet(text, btn) {
@@ -2913,41 +3747,108 @@
 
     function renderAdminStations(stations) {
       const tbody = document.getElementById("adminStationsTableBody");
+      const archWrap = document.getElementById("adminArchivedStationsWrap");
+      const archTbody = document.getElementById("adminArchivedStationsTableBody");
+      const archCountBadge = document.getElementById("adminArchivedCountBadge");
       if (!tbody) return;
 
-      if (!stations || stations.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:1rem;">No registered fleet stations found.</td></tr>';
-        return;
+      const activeStations = (stations || []).filter(function(st) { return !st.is_hidden; });
+      const archivedStations = (stations || []).filter(function(st) { return !!st.is_hidden; });
+
+      if (activeStations.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:1rem;">No active fleet stations found.</td></tr>';
+      } else {
+        tbody.innerHTML = activeStations.map(function(st) {
+          const desc = st.description ? escapeHtml(st.description) : '<em style="color:var(--text-muted)">None</em>';
+          const board = escapeHtml(st.board_type || "Unknown");
+          const batt = st.battery_mv ? (st.battery_mv / 1000).toFixed(2) + "V" : "--";
+          const fw = escapeHtml(st.firmware_version || "--");
+          const canaryBadge = st.is_canary ? '<span class="status-badge warn" style="font-size:0.65rem; padding:0.1rem 0.35rem; margin-left:0.25rem;">CANARY</span>' : '';
+          const targetBadge = st.target_version ? '<span style="font-size:0.7rem; color:var(--primary); font-family:monospace; margin-left:0.25rem;" title="Pinned OTA Version">(→ ' + escapeHtml(st.target_version) + ')</span>' : '';
+          const lastSeen = formatLastSeen(st.last_seen);
+          const measCount = (st.measurement_count || 0).toLocaleString();
+          const dateSpan = (st.min_timestamp && st.max_timestamp)
+            ? (new Date(st.min_timestamp * 1000).toISOString().split("T")[0] + ' to ' + new Date(st.max_timestamp * 1000).toISOString().split("T")[0])
+            : (st.earliest_date && st.latest_date ? (st.earliest_date + ' to ' + st.latest_date) : '');
+
+          return '<tr>' +
+            '<td><strong style="color:var(--primary); font-family:monospace;">' + escapeHtml(st.station_id) + '</strong></td>' +
+            '<td>' + desc + '</td>' +
+            '<td><span style="font-size:0.8rem;">' + board + '</span><span style="font-size:0.75rem; color:var(--text-muted); display:block;">' + batt + '</span></td>' +
+            '<td><span style="font-family:monospace; font-size:0.8rem;">' + fw + '</span>' + canaryBadge + targetBadge + '</td>' +
+            '<td><span style="font-size:0.8rem;">' + lastSeen + '</span></td>' +
+            '<td><span style="font-family:monospace; font-weight:600;">' + measCount + '</span>' + (dateSpan ? '<span style="font-size:0.68rem; color:var(--text-muted); display:block;">' + dateSpan + '</span>' : '') + '</td>' +
+            '<td>' +
+              '<div style="display:flex; gap:0.35rem;">' +
+                '<button class="admin-btn secondary" style="padding:0.25rem 0.5rem; font-size:0.75rem;" data-station="' + escapeHtml(st.station_id) + '" onclick="onEditStationBtnClick(this)">✏️ Edit</button>' +
+                '<button class="admin-btn danger" style="padding:0.25rem 0.5rem; font-size:0.75rem;" data-station="' + escapeHtml(st.station_id) + '" onclick="onDeleteStationBtnClick(this)">🗑️ Remove</button>' +
+              '</div>' +
+            '</td>' +
+          '</tr>';
+        }).join("");
       }
 
-      tbody.innerHTML = stations.map(function(st) {
-        const desc = st.description ? escapeHtml(st.description) : '<em style="color:var(--text-muted)">None</em>';
-        const board = escapeHtml(st.board_type || "Unknown");
-        const batt = st.battery_mv ? (st.battery_mv / 1000).toFixed(2) + "V" : "--";
-        const fw = escapeHtml(st.firmware_version || "--");
-        const canaryBadge = st.is_canary ? '<span class="status-badge warn" style="font-size:0.65rem; padding:0.1rem 0.35rem; margin-left:0.25rem;">CANARY</span>' : '';
-        const targetBadge = st.target_version ? '<span style="font-size:0.7rem; color:var(--primary); font-family:monospace; margin-left:0.25rem;" title="Pinned OTA Version">(→ ' + escapeHtml(st.target_version) + ')</span>' : '';
-        const lastSeen = formatLastSeen(st.last_seen);
-        const measCount = (st.measurement_count || 0).toLocaleString();
-        const dateSpan = (st.min_timestamp && st.max_timestamp)
-          ? (new Date(st.min_timestamp * 1000).toISOString().split("T")[0] + ' to ' + new Date(st.max_timestamp * 1000).toISOString().split("T")[0])
-          : (st.earliest_date && st.latest_date ? (st.earliest_date + ' to ' + st.latest_date) : '');
+      if (archWrap && archTbody) {
+        if (archivedStations.length === 0) {
+          archWrap.style.display = "none";
+          archTbody.innerHTML = "";
+        } else {
+          archWrap.style.display = "block";
+          if (archCountBadge) archCountBadge.innerText = String(archivedStations.length);
+          archTbody.innerHTML = archivedStations.map(function(st) {
+            const desc = st.description ? escapeHtml(st.description) : '<em style="color:var(--text-muted)">None</em>';
+            const lastSeen = formatLastSeen(st.last_seen);
+            const measCount = (st.measurement_count || 0).toLocaleString();
+            return '<tr>' +
+              '<td><strong style="font-family:monospace;">' + escapeHtml(st.station_id) + '</strong></td>' +
+              '<td>' + desc + '</td>' +
+              '<td><span style="font-size:0.8rem;">' + lastSeen + '</span></td>' +
+              '<td><span style="font-family:monospace;">' + measCount + '</span></td>' +
+              '<td>' +
+                '<div style="display:flex; gap:0.35rem;">' +
+                  '<button class="admin-btn secondary" style="padding:0.25rem 0.5rem; font-size:0.75rem;" data-station="' + escapeHtml(st.station_id) + '" onclick="onRestoreStationBtnClick(this)">↺ Restore</button>' +
+                  '<button class="admin-btn danger" style="padding:0.25rem 0.5rem; font-size:0.75rem;" data-station="' + escapeHtml(st.station_id) + '" onclick="onDeleteStationBtnClick(this)">🗑️ Delete</button>' +
+                '</div>' +
+              '</td>' +
+            '</tr>';
+          }).join("");
+        }
+      }
+    }
 
-        return '<tr>' +
-          '<td><strong style="color:var(--primary); font-family:monospace;">' + escapeHtml(st.station_id) + '</strong></td>' +
-          '<td>' + desc + '</td>' +
-          '<td><span style="font-size:0.8rem;">' + board + '</span><span style="font-size:0.75rem; color:var(--text-muted); display:block;">' + batt + '</span></td>' +
-          '<td><span style="font-family:monospace; font-size:0.8rem;">' + fw + '</span>' + canaryBadge + targetBadge + '</td>' +
-          '<td><span style="font-size:0.8rem;">' + lastSeen + '</span></td>' +
-          '<td><span style="font-family:monospace; font-weight:600;">' + measCount + '</span>' + (dateSpan ? '<span style="font-size:0.68rem; color:var(--text-muted); display:block;">' + dateSpan + '</span>' : '') + '</td>' +
-          '<td>' +
-            '<div style="display:flex; gap:0.35rem;">' +
-              '<button class="admin-btn secondary" style="padding:0.25rem 0.5rem; font-size:0.75rem;" data-station="' + escapeHtml(st.station_id) + '" onclick="onEditStationBtnClick(this)">✏️ Edit</button>' +
-              '<button class="admin-btn danger" style="padding:0.25rem 0.5rem; font-size:0.75rem;" data-station="' + escapeHtml(st.station_id) + '" onclick="onDeleteStationBtnClick(this)">🗑️ Delete</button>' +
-            '</div>' +
-          '</td>' +
-        '</tr>';
-      }).join("");
+    function toggleArchivedStationsDrawer() {
+      const drawer = document.getElementById("adminArchivedStationsDrawer");
+      const icon = document.getElementById("adminArchivedExpandIcon");
+      if (!drawer) return;
+      const open = drawer.style.display === "block";
+      drawer.style.display = open ? "none" : "block";
+      if (icon) icon.innerText = open ? "▶" : "▼";
+    }
+
+    function onRestoreStationBtnClick(btn) {
+      const stationId = btn.getAttribute("data-station");
+      if (!stationId) return;
+      restoreArchivedStation(stationId);
+    }
+
+    async function restoreArchivedStation(stationId) {
+      if (!stationId) return;
+      try {
+        const res = await fetch(API_BASE + "/api/admin/station/restore", {
+          method: "POST",
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify({ station_id: stationId })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          loadAdminOverview();
+          loadStations(true);
+        } else {
+          alert("Error restoring station: " + (data.error || "Unknown error"));
+        }
+      } catch (err) {
+        alert("Failed to communicate with admin endpoint.");
+      }
     }
 
     function isFirmwareAtLeast(fw, target) {
@@ -2979,7 +3880,72 @@
       openEditStationModal(currentStationId);
     }
 
-    function openEditStationModal(stationId) {
+    let editStationNetworks = [];
+    let editStationConfigLoaded = false;
+
+    function renderEditNetworksList() {
+      const container = document.getElementById("editStationNetworksList");
+      const addBtn = document.getElementById("editStationAddNetBtn");
+      if (!container) return;
+
+      if (addBtn) {
+        addBtn.disabled = editStationNetworks.length >= 5;
+      }
+
+      if (editStationNetworks.length === 0) {
+        container.innerHTML = '<div style="font-size: 0.78rem; color: var(--text-muted); padding: 0.5rem; border: 1px dashed var(--card-border); border-radius: 0.35rem; text-align: center;">No monitored networks reported yet. Click "+ Add Wi-Fi Network" to configure remotely.</div>';
+        return;
+      }
+
+      container.innerHTML = editStationNetworks.map(function(net, idx) {
+        const ssidVal = escapeHtml(net.ssid || "");
+        const passVal = escapeHtml(net.password || "");
+        const isVisible = !!net._showPass;
+        const inputType = isVisible ? "text" : "password";
+        const eyeLabel = isVisible ? "🙈" : "👁️";
+        const eyeTitle = isVisible ? "Hide password" : "Show password";
+        return '<div class="edit-net-row" style="display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 0.4rem; align-items: center;">' +
+          '<input type="text" class="edit-net-ssid" data-idx="' + idx + '" maxlength="32" placeholder="Wi-Fi SSID" value="' + ssidVal + '" oninput="updateEditNetworkSsid(' + idx + ', this.value)" style="padding: 0.4rem 0.55rem; font-size: 0.82rem; border: 1px solid var(--card-border); border-radius: 0.35rem; background: var(--bg-color); color: var(--text-main);" />' +
+          '<input type="' + inputType + '" class="edit-net-pass" data-idx="' + idx + '" maxlength="64" placeholder="Password (open if blank)" value="' + passVal + '" oninput="updateEditNetworkPass(' + idx + ', this.value)" style="padding: 0.4rem 0.55rem; font-size: 0.82rem; border: 1px solid var(--card-border); border-radius: 0.35rem; background: var(--bg-color); color: var(--text-main); font-family: monospace;" />' +
+          '<button type="button" class="admin-btn secondary" style="padding: 0.35rem 0.5rem; font-size: 0.82rem;" onclick="toggleEditNetworkPass(' + idx + ')" title="' + eyeTitle + '">' + eyeLabel + '</button>' +
+          '<button type="button" class="admin-btn danger" style="padding: 0.35rem 0.5rem; font-size: 0.82rem;" onclick="removeEditNetworkRow(' + idx + ')" title="Remove network">✕</button>' +
+        '</div>';
+      }).join("");
+    }
+
+    function updateEditNetworkSsid(idx, val) {
+      if (editStationNetworks[idx]) {
+        editStationNetworks[idx].ssid = val;
+      }
+    }
+
+    function updateEditNetworkPass(idx, val) {
+      if (editStationNetworks[idx]) {
+        editStationNetworks[idx].password = val;
+      }
+    }
+
+    function toggleEditNetworkPass(idx) {
+      if (editStationNetworks[idx]) {
+        editStationNetworks[idx]._showPass = !editStationNetworks[idx]._showPass;
+        renderEditNetworksList();
+      }
+    }
+
+    function addEditNetworkRow() {
+      if (editStationNetworks.length >= 5) return;
+      editStationNetworks.push({ ssid: "", password: "", _showPass: true });
+      editStationConfigLoaded = true;
+      renderEditNetworksList();
+    }
+
+    function removeEditNetworkRow(idx) {
+      editStationNetworks.splice(idx, 1);
+      editStationConfigLoaded = true;
+      renderEditNetworksList();
+    }
+
+    async function openEditStationModal(stationId) {
       if (!stationId) return;
       const modal = document.getElementById("editStationModal");
       if (!modal) return;
@@ -2993,7 +3959,10 @@
         st = currentStationData.station;
       }
 
-      document.getElementById("editStationIdBadge").innerText = stationId;
+      const badge = document.getElementById("editStationIdBadge");
+      badge.innerText = stationId;
+      badge.setAttribute("data-original-id", stationId);
+      document.getElementById("editStationNameInput").value = stationId;
       document.getElementById("editStationDescInput").value = st ? (st.description || "") : "";
       
       const fw = st ? (st.firmware_version || "") : "";
@@ -3018,13 +3987,58 @@
         if (canaryWarn) canaryWarn.style.display = "none";
       }
 
+      const remoteWarn = document.getElementById("editStationRemoteCfgWarning");
+      const remoteFw = document.getElementById("editStationRemoteCfgFw");
+      if (!isFirmwareAtLeast(fw, "1.1.12")) {
+        if (remoteFw) remoteFw.innerText = fw ? ("v" + fw) : "unknown";
+        if (remoteWarn) remoteWarn.style.display = "block";
+      } else {
+        if (remoteWarn) remoteWarn.style.display = "none";
+      }
+
       document.getElementById("editStationTargetInput").value = st ? (st.target_version || "") : "";
 
       const errBox = document.getElementById("editStationError");
       if (errBox) errBox.style.display = "none";
 
+      editStationNetworks = [];
+      editStationConfigLoaded = false;
+      const statusEl = document.getElementById("editStationConfigStatus");
+      const listEl = document.getElementById("editStationNetworksList");
+      if (statusEl) statusEl.innerText = "Decrypting...";
+      if (listEl) listEl.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:0.4rem;">Loading encrypted station configuration...</div>';
+
       modal.classList.add("active");
       document.body.style.overflow = "hidden";
+
+      try {
+        const res = await fetch(API_BASE + "/api/admin/station/config?station_id=" + encodeURIComponent(stationId), {
+          headers: getAdminAuthHeaders()
+        });
+        const cfg = await res.json();
+        if (res.ok && cfg.success) {
+          editStationNetworks = Array.isArray(cfg.networks)
+            ? cfg.networks.map(function(n) { return { ssid: n.ssid || "", password: n.password || "", _showPass: false }; })
+            : [];
+          editStationConfigLoaded = true;
+          if (statusEl) {
+            if (cfg.has_pending_config) {
+              statusEl.innerHTML = '<span style="color:#f59e0b; font-weight:600;">⏳ Pending Station Sync (v' + (cfg.config_version || 1) + ')</span>';
+            } else if (cfg.has_config) {
+              statusEl.innerHTML = '<span style="color:#10b981; font-weight:600;">✓ Synced (v' + (cfg.config_version || 0) + ')</span>';
+            } else {
+              statusEl.innerText = "Awaiting first station config report";
+            }
+          }
+          renderEditNetworksList();
+        } else {
+          if (statusEl) statusEl.innerText = "Unable to load config";
+          renderEditNetworksList();
+        }
+      } catch (e) {
+        if (statusEl) statusEl.innerText = "Error loading config";
+        renderEditNetworksList();
+      }
     }
 
     function closeEditStationModal() {
@@ -3042,7 +4056,9 @@
     }
 
     async function submitEditStationModal() {
-      const stationId = document.getElementById("editStationIdBadge").innerText;
+      const badge = document.getElementById("editStationIdBadge");
+      const stationId = badge.getAttribute("data-original-id") || badge.innerText;
+      const newStationId = document.getElementById("editStationNameInput").value.trim();
       const desc = document.getElementById("editStationDescInput").value.trim();
       const canaryBox = document.getElementById("editStationCanaryCheckbox");
       const isCanary = canaryBox.disabled ? false : canaryBox.checked;
@@ -3051,6 +4067,39 @@
       const saveBtn = document.getElementById("editStationSaveBtn");
 
       if (!stationId) return;
+      if (!newStationId) {
+        if (errBox) {
+          errBox.innerText = "Station Name (ID) cannot be empty.";
+          errBox.style.display = "block";
+        }
+        return;
+      }
+
+      const payload = {
+        station_id: stationId,
+        new_station_id: newStationId,
+        description: desc,
+        is_canary: isCanary,
+        target_version: targetVer || null
+      };
+
+      if (editStationConfigLoaded && editStationNetworks.length > 0) {
+        const cleanedNets = [];
+        for (let i = 0; i < editStationNetworks.length; i++) {
+          const ssid = (editStationNetworks[i].ssid || "").trim();
+          const password = editStationNetworks[i].password || "";
+          if (!ssid) {
+            if (errBox) {
+              errBox.innerText = "Each monitored Wi-Fi network must have a non-empty SSID (or remove blank rows).";
+              errBox.style.display = "block";
+            }
+            return;
+          }
+          cleanedNets.push({ ssid: ssid, password: password });
+        }
+        payload.networks = cleanedNets;
+      }
+
       if (saveBtn) {
         saveBtn.disabled = true;
         saveBtn.innerText = "Saving...";
@@ -3061,19 +4110,21 @@
         const res = await fetch(API_BASE + "/api/admin/station/update", {
           method: "POST",
           headers: getAdminAuthHeaders(),
-          body: JSON.stringify({
-            station_id: stationId,
-            description: desc,
-            is_canary: isCanary,
-            target_version: targetVer || null
-          })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         if (res.ok && data.success) {
+          const effectiveId = data.station_id || newStationId;
+          if (currentStationId === stationId && effectiveId !== stationId) {
+            currentStationId = effectiveId;
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState({}, "", "/" + encodeURIComponent(effectiveId));
+            }
+          }
           closeEditStationModal();
           if (typeof loadAdminOverview === "function") loadAdminOverview();
-          if (typeof loadStations === "function") loadStations();
-          if (currentStationId === stationId) loadStationDetails(stationId);
+          if (typeof loadStations === "function") loadStations(true);
+          if (currentStationId === effectiveId) loadStationDetails(effectiveId, true);
         } else {
           if (errBox) {
             errBox.innerText = data.error || "Failed to update station settings";
@@ -3101,21 +4152,80 @@
       openEditStationModal(stationId);
     }
 
+    function onDeleteStationBtnClick(btn) {
+      const stationId = btn.getAttribute("data-station");
+      if (!stationId) return;
+      openRemoveStationModal(stationId);
+    }
+
     function editStationConfig(stationId) {
       openEditStationModal(stationId);
     }
 
-    async function deleteStationPrompt(stationId) {
-      if (!confirm("Are you sure you want to delete station '" + stationId + "' from the fleet?" + String.fromCharCode(10, 10) + "This will remove the station registration and device token.")) {
+    function openRemoveStationFromBanner() {
+      if (!currentStationId) return;
+      if (!getAdminToken()) {
+        openSettingsModal();
+        const loginErr = document.getElementById("adminLoginError");
+        if (loginErr) {
+          loginErr.innerText = "Please log in with administrator credentials to remove a station.";
+          loginErr.style.display = "block";
+        }
         return;
       }
+      openRemoveStationModal(currentStationId);
+    }
 
-      const purgeData = confirm([
-        "Do you also want to permanently delete all historical measurements, Wi-Fi scans, and Bluetooth records collected by '" + stationId + "'?",
-        "",
-        "- OK: Purge all measurements and records",
-        "- Cancel: Delete station registration only (keep records)"
-      ].join(String.fromCharCode(10)));
+    let pendingRemoveStationId = "";
+
+    function openRemoveStationModal(stationId) {
+      if (!stationId) return;
+      pendingRemoveStationId = stationId;
+      const modal = document.getElementById("removeStationModal");
+      if (!modal) return;
+      const badge = document.getElementById("removeStationIdBadge");
+      const nameEl = document.getElementById("removeStationNameText");
+      const errBox = document.getElementById("removeStationError");
+      if (badge) badge.innerText = stationId;
+      if (nameEl) nameEl.innerText = stationId;
+      if (errBox) errBox.style.display = "none";
+
+      const radios = document.querySelectorAll('input[name="removeStationMode"]');
+      radios.forEach(function(r) {
+        r.checked = (r.value === "hide");
+      });
+
+      modal.classList.add("active");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeRemoveStationModal() {
+      const modal = document.getElementById("removeStationModal");
+      if (modal) {
+        modal.classList.remove("active");
+        document.body.style.overflow = "";
+      }
+    }
+
+    function onRemoveStationBackdropClick(e) {
+      if (e.target && e.target.id === "removeStationModal") {
+        closeRemoveStationModal();
+      }
+    }
+
+    async function submitRemoveStationModal() {
+      const stationId = pendingRemoveStationId;
+      if (!stationId) return;
+      const selected = document.querySelector('input[name="removeStationMode"]:checked');
+      const mode = selected ? selected.value : "hide";
+      const errBox = document.getElementById("removeStationError");
+      const btn = document.getElementById("removeStationConfirmBtn");
+
+      if (errBox) errBox.style.display = "none";
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = "Removing...";
+      }
 
       try {
         const res = await fetch(API_BASE + "/api/admin/station/delete", {
@@ -3123,19 +4233,131 @@
           headers: getAdminAuthHeaders(),
           body: JSON.stringify({
             station_id: stationId,
+            mode: mode
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          closeRemoveStationModal();
+          if (currentStationId === stationId) {
+            currentStationId = "";
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState({}, "", basePath);
+            }
+          }
+          if (typeof loadAdminOverview === "function" && getAdminToken()) loadAdminOverview();
+          loadStations(true);
+        } else {
+          if (errBox) {
+            errBox.innerText = data.error || "Failed to remove station";
+            errBox.style.display = "block";
+          }
+        }
+      } catch (err) {
+        if (errBox) {
+          errBox.innerText = "Failed to communicate with admin endpoint.";
+          errBox.style.display = "block";
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = "Remove Station";
+        }
+      }
+    }
+
+    let pendingRemoveNetwork = { stationId: "", ssid: "" };
+
+    function onRemoveNetworkBtnClick(btn) {
+      const ssid = btn.getAttribute("data-ssid");
+      if (!ssid || !currentStationId) return;
+      if (!getAdminToken()) {
+        openSettingsModal();
+        const loginErr = document.getElementById("adminLoginError");
+        if (loginErr) {
+          loginErr.innerText = "Please log in with administrator credentials to remove a monitored network.";
+          loginErr.style.display = "block";
+        }
+        return;
+      }
+      openRemoveNetworkModal(currentStationId, ssid);
+    }
+
+    function openRemoveNetworkModal(stationId, ssid) {
+      pendingRemoveNetwork = { stationId: stationId, ssid: ssid };
+      const modal = document.getElementById("removeNetworkModal");
+      if (!modal) return;
+      const ssidEl = document.getElementById("removeNetworkSsidText");
+      const stEl = document.getElementById("removeNetworkStationText");
+      const purgeChk = document.getElementById("removeNetworkPurgeCheckbox");
+      const errBox = document.getElementById("removeNetworkError");
+      if (ssidEl) ssidEl.innerText = ssid;
+      if (stEl) stEl.innerText = stationId;
+      if (purgeChk) purgeChk.checked = false;
+      if (errBox) errBox.style.display = "none";
+      modal.classList.add("active");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeRemoveNetworkModal() {
+      const modal = document.getElementById("removeNetworkModal");
+      if (modal) {
+        modal.classList.remove("active");
+        document.body.style.overflow = "";
+      }
+    }
+
+    function onRemoveNetworkBackdropClick(e) {
+      if (e.target && e.target.id === "removeNetworkModal") {
+        closeRemoveNetworkModal();
+      }
+    }
+
+    async function submitRemoveNetworkModal() {
+      const { stationId, ssid } = pendingRemoveNetwork;
+      if (!stationId || !ssid) return;
+      const purgeChk = document.getElementById("removeNetworkPurgeCheckbox");
+      const purgeData = purgeChk ? !!purgeChk.checked : false;
+      const errBox = document.getElementById("removeNetworkError");
+      const btn = document.getElementById("removeNetworkConfirmBtn");
+
+      if (errBox) errBox.style.display = "none";
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = "Removing...";
+      }
+
+      try {
+        const res = await fetch(API_BASE + "/api/admin/station/network/delete", {
+          method: "POST",
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify({
+            station_id: stationId,
+            ssid: ssid,
             purge_data: purgeData
           })
         });
         const data = await res.json();
         if (res.ok && data.success) {
-          alert(data.message || "Station deleted successfully!");
-          loadAdminOverview();
-          loadStations();
+          closeRemoveNetworkModal();
+          loadStationDetails(stationId, true);
+          if (typeof loadAdminOverview === "function" && getAdminToken()) loadAdminOverview();
         } else {
-          alert("Error deleting station: " + (data.error || "Unknown error"));
+          if (errBox) {
+            errBox.innerText = data.error || "Failed to remove network";
+            errBox.style.display = "block";
+          }
         }
       } catch (err) {
-        alert("Failed to communicate with admin endpoint.");
+        if (errBox) {
+          errBox.innerText = "Failed to communicate with admin endpoint.";
+          errBox.style.display = "block";
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = "Remove Network";
+        }
       }
     }
 
@@ -3625,10 +4847,10 @@
       return "";
     }
 
-    async function loadStations() {
+    async function loadStations(forceRefresh) {
       try {
         const reqStation = getRequestedStationId();
-        const res = await fetch(API_BASE + "/api/stations");
+        const res = await fetch(API_BASE + "/api/stations", forceRefresh ? { cache: "no-cache" } : undefined);
         const data = await res.json();
         const select = document.getElementById("stationSelect");
         select.innerHTML = "";
@@ -3640,12 +4862,21 @@
             opt.innerText = reqStation;
             select.appendChild(opt);
             currentStationId = reqStation;
-            loadStationDetails(reqStation);
+            loadStationDetails(reqStation, !!forceRefresh);
             return;
           }
+          currentStationId = "";
           select.innerHTML = "<option value=''>No stations found</option>";
           document.getElementById("stTitle").innerText = "No Stations Registered";
           document.getElementById("stDesc").innerText = "Provision an ESP32 via captive portal to begin monitoring.";
+          const stBadge = document.getElementById("stStatusBadge");
+          const stText = document.getElementById("stStatusText");
+          if (stBadge) stBadge.className = "status-badge offline";
+          if (stText) stText.innerText = "None";
+          const netContainer = document.getElementById("networksContainer");
+          if (netContainer) netContainer.innerHTML = "<div class='card' style='grid-column: 1/-1;'><p style='color:var(--text-muted);'>No active stations on dashboard.</p></div>";
+          const diagContainer = document.getElementById("diagnosticsContainer");
+          if (diagContainer) diagContainer.innerHTML = "";
           return;
         }
 
@@ -3681,7 +4912,7 @@
         }
 
         if (currentStationId) {
-          loadStationDetails(currentStationId);
+          loadStationDetails(currentStationId, !!forceRefresh);
         }
       } catch (err) {
         console.error("Failed to load stations:", err);
@@ -3708,10 +4939,51 @@
       }
     });
 
-    function refreshData() {
-      if (currentStationId) {
-        loadStationDetails(currentStationId);
+    let currentStationLastSeen = 0;
+    let loadedHistoryWindows = { latency: 24, channel: 24, bluetooth: 24 };
+
+    async function ensureExtendedHistory(type, hours) {
+      if (!currentStationId || !currentStationData) return;
+      if (hours <= (loadedHistoryWindows[type] || 24)) return;
+      try {
+        const res = await fetch(
+          API_BASE + "/api/station/" + encodeURIComponent(currentStationId) +
+          "/history?type=" + encodeURIComponent(type) + "&hours=" + hours
+        );
+        if (!res.ok) return;
+        const payload = await res.json();
+        if (payload.station_id && payload.station_id !== currentStationId) return;
+        if (type === "latency" && Array.isArray(payload.recent_history)) {
+          currentStationData.recent_history = payload.recent_history;
+          loadedHistoryWindows.latency = hours;
+        } else if (type === "channel" && Array.isArray(payload.channel_utilization)) {
+          currentStationData.channel_utilization = payload.channel_utilization;
+          loadedHistoryWindows.channel = hours;
+        } else if (type === "bluetooth" && Array.isArray(payload.bluetooth_history)) {
+          currentStationData.bluetooth_history = payload.bluetooth_history;
+          loadedHistoryWindows.bluetooth = hours;
+        }
+      } catch (err) {
+        console.error("Failed to fetch extended " + type + " history:", err);
       }
+    }
+
+    async function refreshData(force) {
+      if (!currentStationId) return;
+      if (!force && document.hidden) return;
+      if (!force) {
+        try {
+          const res = await fetch(API_BASE + "/api/stations");
+          if (res.ok) {
+            const data = await res.json();
+            const match = (data.stations || []).find(function(s) { return s.station_id === currentStationId; });
+            if (match && match.last_seen && currentStationLastSeen > 0 && match.last_seen <= currentStationLastSeen) {
+              return; // No new telemetry cycle yet; skip /api/station/:id fetch
+            }
+          }
+        } catch {}
+      }
+      loadStationDetails(currentStationId, !!force);
     }
 
     function exportData(fmt) {
@@ -3831,11 +5103,15 @@
       '</div>';
     }
 
-    async function loadStationDetails(stationId) {
+    async function loadStationDetails(stationId, forceRefresh) {
       try {
-        const res = await fetch(API_BASE + "/api/station/" + encodeURIComponent(stationId) + "?t=" + Date.now());
+        const fetchUrl = API_BASE + "/api/station/" + encodeURIComponent(stationId);
+        const res = await fetch(fetchUrl, forceRefresh ? { cache: "no-cache" } : undefined);
         if (!res.ok) throw new Error("Station fetch failed");
         const data = await res.json();
+        currentStationLastSeen = (data.station && data.station.last_seen) ? data.station.last_seen : 0;
+        const baseWin = data.history_window_hours || 24;
+        loadedHistoryWindows = { latency: baseWin, channel: baseWin, bluetooth: baseWin };
 
         // 1. Update Header Banner
         const st = data.station;
@@ -3898,17 +5174,43 @@
                 }
               }
 
+              const netTs = net.timestamp || 0;
+              const netDiffSec = netTs > 0 ? Math.max(0, nowSec - netTs) : Infinity;
+              const isNetStale = netTs <= 0 || netDiffSec > 45 * 60;
+              const isNetVeryOld = netTs <= 0 || netDiffSec > 24 * 3600;
+              const netLastSeenText = netTs > 0 ? formatLastSeen(netTs) : "Unknown";
+              const netLastSeenExact = netTs > 0 ? new Date(netTs * 1000).toLocaleString() : "No timestamp recorded";
+
+              let netBadgeClass = "offline";
+              let netBadgeText = net.status || "unknown";
+              let netBadgeTitle = "Last seen: " + netLastSeenExact;
+              if (isNetStale) {
+                netBadgeClass = isNetVeryOld ? "offline" : "warn";
+                netBadgeText = "Not Seen";
+                netBadgeTitle = "Not seen since " + netLastSeenExact + " (last status: " + (net.status || "unknown") + ")";
+              } else if (net.status === "connected") {
+                netBadgeClass = "online";
+                netBadgeText = "connected";
+              }
+              const lastSeenColor = isNetStale ? (isNetVeryOld ? "#ef4444" : "#f59e0b") : "var(--text-muted)";
+
               card.innerHTML = `
                 <div class="card-header">
                   <div>
-                    <div class="card-title">${net.ssid}</div>
+                    <div class="card-title">${escapeHtml(net.ssid)}</div>
                     <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
-                      BSSID: ${net.bssid || "N/A"} | Ch ${net.channel || "?"}
+                      BSSID: ${escapeHtml(net.bssid || "N/A")} | Ch ${net.channel || "?"}
+                    </div>
+                    <div style="font-size:0.74rem; color:${lastSeenColor}; margin-top:2px;" title="${escapeHtml(netLastSeenExact)}">
+                      Last seen: ${escapeHtml(netLastSeenText)}
                     </div>
                   </div>
-                  <span class="status-badge ${net.status === 'connected' ? 'online' : 'offline'}" style="font-size:0.7rem; padding:0.15rem 0.5rem;">
-                    ${net.status}
-                  </span>
+                  <div style="display:flex; align-items:center; gap:0.4rem;">
+                    <span class="status-badge ${netBadgeClass}" style="font-size:0.7rem; padding:0.15rem 0.5rem;" title="${escapeHtml(netBadgeTitle)}">
+                      ${escapeHtml(netBadgeText)}
+                    </span>
+                    <button type="button" class="net-remove-btn" data-ssid="${escapeHtml(net.ssid)}" onclick="event.stopPropagation(); onRemoveNetworkBtnClick(this);" title="Remove network from dashboard">✕</button>
+                  </div>
                 </div>
 
                 <div class="metrics-summary" style="grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));">
@@ -4046,6 +5348,19 @@
         renderChannelUtilizationSection();
         updateBatteryUi(data);
         updateBluetoothUi(data);
+
+        // If the user already selected 48h or 7d before this refresh, lazily hydrate it
+        if (selectedLatencyTimeframe > loadedHistoryWindows.latency) {
+          ensureExtendedHistory("latency", selectedLatencyTimeframe).then(renderAllTrendCharts);
+        }
+        if (selectedChannelTimeframe > loadedHistoryWindows.channel) {
+          ensureExtendedHistory("channel", selectedChannelTimeframe).then(renderChannelUtilizationSection);
+        }
+        if (selectedBluetoothTimeframe > loadedHistoryWindows.bluetooth) {
+          ensureExtendedHistory("bluetooth", selectedBluetoothTimeframe).then(function() {
+            if (currentStationData) updateBluetoothUi(currentStationData);
+          });
+        }
 
       } catch (err) {
         console.error("Failed to load station details:", err);
@@ -4667,6 +5982,9 @@
         if (btn) btn.classList.toggle("active", h === hours);
       });
       renderChannelUtilizationSection();
+      if (hours > (loadedHistoryWindows.channel || 24)) {
+        ensureExtendedHistory("channel", hours).then(renderChannelUtilizationSection);
+      }
     }
 
     let selectedBluetoothTimeframe = 24; // 24, 48, or 168 (7d)
@@ -4683,6 +6001,11 @@
       if (currentStationData) {
         updateBluetoothUi(currentStationData);
       }
+      if (hours > (loadedHistoryWindows.bluetooth || 24)) {
+        ensureExtendedHistory("bluetooth", hours).then(function() {
+          if (currentStationData) updateBluetoothUi(currentStationData);
+        });
+      }
     }
 
     let selectedLatencyTimeframe = 24; // 24, 48, or 168 (7d)
@@ -4697,6 +6020,9 @@
         title.innerText = hours === 24 ? "24-Hour Network Latency Trends" : (hours === 48 ? "48-Hour Network Latency Trends" : "7-Day Network Latency Trends");
       }
       renderAllTrendCharts();
+      if (hours > (loadedHistoryWindows.latency || 24)) {
+        ensureExtendedHistory("latency", hours).then(renderAllTrendCharts);
+      }
     }
 
     let currentHeatmapPalette = localStorage.getItem("wifi_heatmap_palette") || localStorage.getItem("t18_heatmap_palette") || "spectrum";
@@ -4814,7 +6140,7 @@
     }
 
     let currentWeeklyHeatmapMode = localStorage.getItem("t18_weekly_heatmap_mode") || localStorage.getItem("wifi_weekly_heatmap_mode") || "max";
-    let currentWeeklyHeatmapDays = parseInt(localStorage.getItem("t18_weekly_heatmap_days") || "7", 10);
+    let currentWeeklyHeatmapDays = parseInt(localStorage.getItem("t18_weekly_heatmap_days") || localStorage.getItem("wifi_weekly_heatmap_days") || "7", 10);
     if (![7, 14, 28].includes(currentWeeklyHeatmapDays)) currentWeeklyHeatmapDays = 7;
 
     function ensureWeeklyDrawerExpanded() {
@@ -4838,6 +6164,7 @@
       const d = parseInt(days, 10);
       currentWeeklyHeatmapDays = [7, 14, 28].includes(d) ? d : 7;
       localStorage.setItem("t18_weekly_heatmap_days", String(currentWeeklyHeatmapDays));
+      localStorage.setItem("wifi_weekly_heatmap_days", String(currentWeeklyHeatmapDays));
       ensureWeeklyDrawerExpanded();
       renderWeeklyHeatmaps();
     }
@@ -4849,7 +6176,7 @@
       const container = document.getElementById("channelHeatmapContainer");
       if (!container || !currentStationData) return;
 
-      const utilHistory = (currentStationData.channel_utilization || []).filter(u =>
+      const utilHistory = (currentStationData.channel_utilization || []).filter(u => 
         !(u.airtime_pct === 0 && (u.data_frames || 0) === 0 && (u.mgmt_frames || 0) === 0 && (u.ctrl_frames || 0) === 0 && !u.scan_duration_ms)
       );
       container.innerHTML = "";
@@ -5119,7 +6446,7 @@
     function renderChannelUtilizationSection() {
       if (!currentStationData) return;
 
-      const rawUtil = (currentStationData.channel_utilization || []).filter(u =>
+      const rawUtil = (currentStationData.channel_utilization || []).filter(u => 
         !(u.airtime_pct === 0 && (u.data_frames || 0) === 0 && (u.mgmt_frames || 0) === 0 && (u.ctrl_frames || 0) === 0 && !u.scan_duration_ms)
       );
       const nowSec = Math.floor(Date.now() / 1000);
@@ -6603,7 +7930,12 @@
     // Initialize
     initTheme();
     loadStations();
-    setInterval(refreshData, 60000); // 1-minute auto refresh
+    setInterval(function() { refreshData(false); }, 60000); // Smart 1-minute check (skips hidden tab & unchanged last_seen)
+    document.addEventListener("visibilitychange", function() {
+      if (!document.hidden && currentStationId) {
+        refreshData(false);
+      }
+    });
 
     // Auto-open Web Flasher dialog if requested via ?flash=1 or URL route /flash
     const urlParams = new URLSearchParams(window.location.search);
