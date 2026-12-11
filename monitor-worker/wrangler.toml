@@ -1,0 +1,27 @@
+name = "d1-monitor"
+main = "src/index.ts"
+compatibility_date = "2024-05-01"
+account_id = "040d4484a381ab7d4920bc1983b15f3d"
+workers_dev = true
+
+[vars]
+CF_ACCOUNT_ID = "040d4484a381ab7d4920bc1983b15f3d"
+D1_DATABASE_ID = "9526b47c-4fa7-41cc-8cc5-ba5b2bd8cf4f"
+# Set PAUSED = "true" (here or in Cloudflare Dashboard) to pause daily collection without deleting the worker
+PAUSED = "false"
+
+# Shared D1 database where daily metrics are recorded into table `d1_usage_daily`
+[[d1_databases]]
+binding = "DB"
+database_name = "t18-mon-db"
+database_id = "9526b47c-4fa7-41cc-8cc5-ba5b2bd8cf4f"
+
+# Secrets (set once via `wrangler secret put CF_API_TOKEN`):
+#   CF_API_TOKEN   - Read-only Cloudflare API Token with "Account -> Account Analytics: Read"
+#   MONITOR_SECRET - Optional bearer token to protect POST /api/collect and POST /api/note
+
+# Cron triggers:
+#   55 23 * * *  -> End-of-day UTC snapshot of today's rows read/written
+#   10 0 * * *   -> Finalize yesterday's complete 24-hour UTC totals
+[triggers]
+crons = ["55 23 * * *", "10 0 * * *"]
