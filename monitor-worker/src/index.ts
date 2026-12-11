@@ -255,8 +255,8 @@ function renderHtml(rows: DailyUsageRow[], env: Env): string {
   const barsHtml = chronological.map(r => {
     const readPct = Math.min(100, Math.round((r.rows_read / maxReads) * 100));
     const writePct = Math.min(100, Math.round((r.rows_written / maxWrites) * 100));
-    const readColor = r.rows_read > DAILY_READ_LIMIT * 0.8 ? "#ef4444" : (r.rows_read > DAILY_READ_LIMIT * 0.4 ? "#f59e0b" : "#38bdf8");
-    const writeColor = r.rows_written > DAILY_WRITE_LIMIT * 0.8 ? "#ef4444" : "#10b981";
+    const readColor = r.rows_read > DAILY_READ_LIMIT * 0.8 ? "#ef4444" : (r.rows_read > DAILY_READ_LIMIT * 0.5 ? "#f59e0b" : "#38bdf8");
+    const writeColor = r.rows_written > DAILY_WRITE_LIMIT * 0.8 ? "#ef4444" : (r.rows_written > DAILY_WRITE_LIMIT * 0.5 ? "#f59e0b" : "#10b981");
     const label = r.date.slice(5);
     const title = `${r.date}: ${formatNum(r.rows_read)} reads (${((r.rows_read / DAILY_READ_LIMIT) * 100).toFixed(1)}%), ${formatNum(r.rows_written)} writes (${((r.rows_written / DAILY_WRITE_LIMIT) * 100).toFixed(1)}%)${r.note ? " — " + r.note : ""}`;
     return `
@@ -273,7 +273,7 @@ function renderHtml(rows: DailyUsageRow[], env: Env): string {
   const tableRows = rows.map(r => {
     const readPct = ((r.rows_read / DAILY_READ_LIMIT) * 100).toFixed(2);
     const writePct = ((r.rows_written / DAILY_WRITE_LIMIT) * 100).toFixed(2);
-    const readCls = r.rows_read > DAILY_READ_LIMIT * 0.8 ? "danger" : (r.rows_read > DAILY_READ_LIMIT * 0.3 ? "warn" : "ok");
+    const readCls = r.rows_read > DAILY_READ_LIMIT * 0.8 ? "danger" : (r.rows_read > DAILY_READ_LIMIT * 0.5 ? "warn" : "ok-read");
     const writeCls = r.rows_written > DAILY_WRITE_LIMIT * 0.8 ? "danger" : (r.rows_written > DAILY_WRITE_LIMIT * 0.5 ? "warn" : "ok");
     return `
       <tr>
@@ -323,6 +323,7 @@ function renderHtml(rows: DailyUsageRow[], env: Env): string {
     .mono { font-family: ui-monospace, monospace; }
     .pct { color:var(--muted); font-size:0.76rem; }
     .ok { color:#34d399; }
+    .ok-read { color:#38bdf8; }
     .warn { color:#fbbf24; }
     .danger { color:#f87171; font-weight:700; }
     .muted { color:var(--muted); }
