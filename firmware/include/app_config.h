@@ -66,7 +66,7 @@ public:
         strlcpy(config.backup_pass, bkpPass.c_str(), sizeof(config.backup_pass));
 
         // Hardware Profile
-        uint8_t hwType = prefs.getUChar("hw_type", (uint8_t)BOARD_T18);
+        uint8_t hwType = prefs.getUChar("hw_type", config.hw.board_type);
         config.hw.setPreset((BoardType)hwType);
 
         String hwName = prefs.getString("hw_name", "");
@@ -79,6 +79,7 @@ public:
         config.hw.battery_divider = prefs.getFloat("bat_div", config.hw.battery_divider);
         config.hw.has_5ghz = prefs.getBool("has_5g", config.hw.has_5ghz);
         config.hw.has_wifi6 = prefs.getBool("has_w6", config.hw.has_wifi6);
+        config.hw.has_802154 = prefs.getBool("has_154", config.hw.has_802154);
 
         config.powerbank_keepalive = prefs.getBool("pb_alive", false);
         config.is_configured = prefs.getBool("is_cfg", (strlen(config.station_id) > 0 && config.network_count > 0));
@@ -135,6 +136,7 @@ public:
         prefs.putFloat("bat_div", config.hw.battery_divider);
         prefs.putBool("has_5g", config.hw.has_5ghz);
         prefs.putBool("has_w6", config.hw.has_wifi6);
+        prefs.putBool("has_154", config.hw.has_802154);
 
         prefs.putBool("pb_alive", config.powerbank_keepalive);
         prefs.putBool("is_canary", config.is_canary);

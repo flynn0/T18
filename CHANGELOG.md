@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.0] - 2026-12-11
+
+### Added & Enhanced (5 GHz Dual-Band, ESP32-C6, BLE 5.x & Environmental Sensors, 802.15.4/Matter, Battery Chart Axis)
+- **ESP32-C5 Dual-Band 2.4 GHz + 5 GHz Spectrum & Channel Analysis (`wifi_scanner.h`, `channel_analyzer.h`, `channel_history.h`, `spool_manager.h`, `app_main.h`)**:
+  - Enabled `WiFi.setBandMode(WIFI_BAND_MODE_AUTO)` on `SOC_WIFI_SUPPORT_5G` targets (`ESP32-C5`) for scanning, probing, and promiscuous channel sweeps across 2.4 GHz channels `1–13` and 25 standard 5 GHz channels (`36–64`, `100–144`, `149–165`).
+  - Added Wi-Fi 6 (`802.11ax` / `WIFI_6`), Wi-Fi 5 (`802.11ac` / `WIFI_5`), and Wi-Fi 2 (`802.11a` / `WIFI_2`) PHY detection, 5 GHz channel averages in `ChannelHistoryManager`, and band detection in `SpoolManager`.
+  - Fixed ESP32-C5 pre-init GPIO 5 / `WiFi.disconnect()` warnings, `BOARD_ESP32C5` `has_802154 = true`, `pioarduino` `55.03.312-1` build config, and `0x2000` (`8192`) bootloader flash offset across manifests, `index.ts`, `frontend.ts`, and `build-release.yml`.
+- **Dedicated ESP32-C6 Target & IEEE 802.15.4 / Matter Discovery (`platformio.ini`, `board_pins.h`, `ieee802154_scanner.h`, `matter_mdns_probe.h`, `led_controller.h`, `ota.ts`, `index.ts`)**:
+  - Added `[env:esp32c6]` (`esp32-c6-devkitm-1`) and `BOARD_ESP32C6` preset with GPIO 8 WS2812 RGB status LED support, `has_wifi6` / `has_802154` flags, `esp32c6` OTA routing, and `manifest-c6*.json` Web Flasher manifests.
+  - Added IEEE 802.15.4 Zigbee / Thread sniffer (`ieee802154_scanner.h`) and Matter/Thread mDNS discovery (`matter_mdns_probe.h`).
+- **BLE 4.x vs. BLE 5.x Classification, Hourly Active `SCAN_RSP` & Environmental Sensors (`bluetooth_scanner.h`, `0015_c6_ble5_sensors_and_802154.sql`, `0016_ble_sensor_names.sql`, `admin.ts`, `db.ts`, `api.ts`, `telemetry.ts`)**:
+  - Added extended BLE 5.x scanning (`SOC_BLE_50_SUPPORTED`) and NimBLE ecosystem classification (`BLE 4.x` vs `BLE 5.x`), passive 10-min eco scans with hourly active `SCAN_RSP` enrichment, and environmental sensor decoding (`0xFE95` Xiaomi, `0xFDCD` Qingping, `0x181A` PVVX/ATC, `0xFCD2` BTHome).
+  - Added `station_ble_sensor_names` D1 table, `POST /api/admin/sensor/rename` endpoint, and inline `✏️` rename modal on Environmental BLE Sensor cards.
+- **Web Dashboard Enhancements (`frontend.ts`, `cron.ts`, `db.ts`, `telemetry.ts`)**:
+  - Added 5 GHz channel view filters (`2.4 GHz Combined`, `5 GHz Combined`, `5 GHz Non-DFS`, `5 GHz Individual`), 5 GHz rows in the 24h spectrum heatmap, a dedicated 5 GHz 7/14/28-day historical heatmap matrix, `2.4 GHz` / `5 GHz` band pills, `Wi-Fi 5 (ac)` / `Wi-Fi 6 (ax)` badges, and station hardware pills.
+  - Fixed **Battery Voltage & Discharge Profile** chart with an equidistant linear timestamp X-axis, `spanGaps: false` with explicit `null` gap markers across unsubmitted intervals, and a **Last Two Weeks (14d)** timeframe selector.
+
+---
+
 ## [1.1.14] - 2026-12-03
 
 ### Added & Enhanced (Web Dashboard, Worker Backend & Firmware Parity with kreier/wifi)
