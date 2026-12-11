@@ -188,3 +188,17 @@ The updated calculations highlight how well the hardware runtimes align with the
 | **ESP32-C3 (Default 2m)** | 1.66 mA eff | 586.7 mAh | 24.44 mA | 3.41 days (81.8h) | **10.72 days (257h)** |
 | **ESP32-C3 (10m + Keep-Alive)** | 1.66 mA eff | 100.3 mAh | 4.18 mA | 19.9 days (478h) | **62.70 days (1505h)** |
 | **ESP32-C3 (Optimized 800ms)** | 1.66 mA eff | 83.2 mAh | 3.47 mA | 24.0 days (577h) | **75.53 days (1813h)** |
+
+---
+
+## 8. Empirical 18650 Field Measurements
+
+Real-world discharge runs measured on LILYGO TTGO T18 units powered by single-cell 18650 LiPo batteries (capacity verified after the run):
+
+| Node Label | Firmware | Start (Local) | End (Local) | Runtime | Capacity Consumed | Average Current | Daily Consumption | Projected 2000 mAh Runtime |
+|---|---|---|---|---|---|---|---|---|
+| **C616** | `v1.1.4` | 2026-11-28 06:00 | 2026-12-05 15:00 | **177 h** (7d 9h / 7.38 d) | 581 mAh | **3.28 mA** | 78.8 mAh/day | 25.4 days (609 h) |
+| **C617** | `v1.1.4` | 2026-11-28 09:00 | 2026-12-10 07:00 | **286 h** (11d 22h / 11.92 d) | 1,527 mAh | **5.34 mA** | 128.1 mAh/day | 15.6 days (375 h) |
+
+- **C617** (`5.34 mA` average, `128.1 mAh/day`) closely tracks the Section 7 model for `ESP32 T18 (Optimized 800ms)` (`5.46 mA`, `131.1 mAh/day`, `15.26 days` on 2000 mAh).
+- **C616** (`3.28 mA` average, `78.8 mAh/day`) achieved even lower draw due to fewer active Wi-Fi/BLE retries and longer uninterrupted sleep intervals between cycles.
