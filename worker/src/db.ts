@@ -1,5 +1,8 @@
 import { Env, StationRecord, MeasurementRecord, ScanSurveyRecord, InactiveSurveyRecord, NetworkDiagnosticsPayload, NetworkDiagnosticsRecord, ChannelUtilizationPayload, ChannelUtilizationRecord, BluetoothPayload, BluetoothRecord, InactiveBluetoothRecord, OutlierRecord, BleSensorReadingRecord, I154Payload, MatterMdnsPayload, I154LatestRecord, Discovered154NodeRecord } from "./types";
 
+const DISCOVERED_AP_SYNC_INTERVAL_SEC = 3600;
+const lastDiscoveredApSyncSec = new Map<string, number>();
+
 export class Database {
   private db: D1Database;
 
@@ -325,38 +328,43 @@ export class Database {
         .bind(stationId, timestamp, JSON.stringify(normalizedSurveys), scanDurationMs ?? null)
     );
 
-    // 2. Upsert each AP into station_discovered_aps for tracking unique APs and inactive detection
-    for (const s of normalizedSurveys) {
-      if (!s.bssid) continue;
-      statements.push(
-        this.db
-          .prepare(`
-            INSERT INTO station_discovered_aps (
-              station_id, bssid, ssid, channel, rssi, quality, encryption, phy_mode, band, last_seen
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(station_id, bssid) DO UPDATE SET
-              ssid = COALESCE(excluded.ssid, station_discovered_aps.ssid),
-              channel = excluded.channel,
-              rssi = MAX(COALESCE(station_discovered_aps.rssi, -120), excluded.rssi),
-              quality = MAX(COALESCE(station_discovered_aps.quality, 0), excluded.quality),
-              encryption = excluded.encryption,
-              phy_mode = excluded.phy_mode,
-              band = excluded.band,
-              last_seen = excluded.last_seen
-          `)
-          .bind(
-            stationId,
-            s.bssid,
-            s.ssid ?? null,
-            s.channel ?? null,
-            s.rssi ?? null,
-            s.quality ?? null,
-            s.encryption ?? null,
-            s.phy_mode ?? null,
-            s.band ?? (s.channel && s.channel > 14 ? "5 GHz" : "2.4 GHz"),
-            timestamp
-          )
-      );
+    // 2. Throttle station_discovered_aps upserts to once per hour per station
+    //    (station_latest_scan already captures every 10-minute cycle in 1 row).
+    const lastSync = lastDiscoveredApSyncSec.get(stationId) ?? 0;
+    if (timestamp - lastSync >= DISCOVERED_AP_SYNC_INTERVAL_SEC) {
+      lastDiscoveredApSyncSec.set(stationId, timestamp);
+      for (const s of normalizedSurveys) {
+        if (!s.bssid) continue;
+        statements.push(
+          this.db
+            .prepare(`
+              INSERT INTO station_discovered_aps (
+                station_id, bssid, ssid, channel, rssi, quality, encryption, phy_mode, band, last_seen
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(station_id, bssid) DO UPDATE SET
+                ssid = COALESCE(excluded.ssid, station_discovered_aps.ssid),
+                channel = excluded.channel,
+                rssi = MAX(COALESCE(station_discovered_aps.rssi, -120), excluded.rssi),
+                quality = MAX(COALESCE(station_discovered_aps.quality, 0), excluded.quality),
+                encryption = excluded.encryption,
+                phy_mode = excluded.phy_mode,
+                band = excluded.band,
+                last_seen = excluded.last_seen
+            `)
+            .bind(
+              stationId,
+              s.bssid,
+              s.ssid ?? null,
+              s.channel ?? null,
+              s.rssi ?? null,
+              s.quality ?? null,
+              s.encryption ?? null,
+              s.phy_mode ?? null,
+              s.band ?? (s.channel && s.channel > 14 ? "5 GHz" : "2.4 GHz"),
+              timestamp
+            )
+        );
+      }
     }
 
     await this.db.batch(statements);
