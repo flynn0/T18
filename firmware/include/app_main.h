@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <algorithm>
 #include <esp_sleep.h>
 #include "board_pins.h"
 #include "app_state.h"
@@ -124,6 +125,12 @@ public:
                 Serial.printf("\n>>> [Mode 1: Battery %u mV] Starting 10-Min Cycle #%u (30-Min Cadence: %s) <<<\n",
                               batteryMv, (unsigned)s_rtcBatteryCycleCount, is30mBoundary ? "YES" : "NO");
             }
+        } else if (_isFirstBootCycle) {
+            // Cold start / reboot in powered mode: run immediate initial snapshot + NTP + backlog upload
+            is10mBoundary = true;
+            is30mBoundary = true;
+            Serial.printf("\n>>> [Powered Mode: %u mV] Initial Boot Snapshot (Immediate Sync & Upload) <<<\n",
+                          batteryMv);
         } else {
             // Powered mode: 2-minute cycle, accumulating into 10-minute interval
             _usbSubcycle++;
@@ -411,7 +418,10 @@ public:
             s_rtcBatteryCycleCount++;
         } else {
             _usbSubcycle = 0;
-            _powered10mCount++;
+            if (!_isFirstBootCycle) {
+                _powered10mCount++;
+            }
+            _isFirstBootCycle = false;
         }
 
         // Calculate sleep duration and enter Deep Sleep (Mode 0) or Light Sleep / Active Wait
@@ -628,14 +638,12 @@ private:
 
         // Lambda to execute upload and OTA check once connected to an AP
         auto doUpload = [&](const char *apName) -> bool {
-            if (!psramFound() && (ESP.getMaxAllocHeap() < 40960 || ESP.getFreeHeap() < 81920) && !btMemReleased) {
-                Serial.printf("[Main] Low heap for TLS (free=%u, maxAlloc=%u); releasing BT controller memory...\n",
+            if (!psramFound() && ESP.getMaxAllocHeap() < 24576 && !btMemReleased) {
+                Serial.printf("[Main] Low contiguous heap (free=%u, maxAlloc=%u); releasing BT controller memory...\n",
                               (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
                 BluetoothScanner::releaseControllerMemory();
                 btMemReleased = true;
                 delay(50);
-                Serial.printf("[Main] Heap after BT release: free=%u, maxAlloc=%u\n",
-                              (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
             }
 
             if (!_configMgr.hasDeviceToken()) {
@@ -682,6 +690,16 @@ private:
                     releaseVector(cycle.channel_utilization);
                 }
                 if (cycle.has_bluetooth) {
+                    if ((!psramFound() || ESP.getMaxAllocHeap() < 49152) && cycle.bluetooth.ble_devices.size() > 25) {
+                        std::sort(cycle.bluetooth.ble_devices.begin(), cycle.bluetooth.ble_devices.end(),
+                                  [](const BleDeviceTelemetry &a, const BleDeviceTelemetry &b) {
+                                      bool aSens = (a.has_temp || a.has_hum || a.category == "sensor");
+                                      bool bSens = (b.has_temp || b.has_hum || b.category == "sensor");
+                                      if (aSens != bSens) return aSens > bSens;
+                                      return a.rssi > b.rssi;
+                                  });
+                        cycle.bluetooth.ble_devices.resize(25);
+                    }
                     String btPayload = serializeCycleJson(cycle, false, false, false, false, false, true);
                     ApiClient::uploadTelemetry(_config.worker_url, token, btPayload);
                     releaseVector(cycle.bluetooth.ble_devices);
@@ -701,6 +719,13 @@ private:
 
                 ChannelHistory::instance().markSlotTransmitted(currentEpoch);
                 if (!cycle.survey.empty()) {
+                    if ((!psramFound() || ESP.getMaxAllocHeap() < 49152) && cycle.survey.size() > 30) {
+                        std::sort(cycle.survey.begin(), cycle.survey.end(),
+                                  [](const SurveyItem &a, const SurveyItem &b) {
+                                      return a.rssi > b.rssi;
+                                  });
+                        cycle.survey.resize(30);
+                    }
                     uploadPart(true, false, false);
                     releaseVector(cycle.survey);
                 }
@@ -739,10 +764,11 @@ private:
                 if (SpoolManager::hasPendingData()) {
                     Serial.printf("[Main] Found %u pending offline records in flash spool. Uploading backlog in chunks...\n",
                                   (unsigned)SpoolManager::getRecordCount());
+                    const size_t batchLimit = (!psramFound() || ESP.getMaxAllocHeap() < 49152) ? 1 :
 #if defined(SOC_WIFI_SUPPORT_5G) && SOC_WIFI_SUPPORT_5G
-                    const size_t batchLimit = 3;
+                        3;
 #else
-                    const size_t batchLimit = 8;
+                        8;
 #endif
                     while (SpoolManager::hasPendingData()) {
                         uint32_t nextOffset = 0;
@@ -1293,6 +1319,7 @@ private:
     NtpSyncManager _ntp;
     // Power-aware measurement matrix state & RAM accumulators
     bool _configDirtyToReport = false;
+    bool _isFirstBootCycle = true;
     uint8_t  _usbSubcycle = 0;
     uint32_t _powered10mCount = 0;
     std::vector<SurveyItem> _ramSurvey;
