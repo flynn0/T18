@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.2] - 2026-12-12
+
+### Fixed (ESP32-C5 Regulatory Panic, ESP32 OTA Partition Size & CI Pipeline)
+- **ESP32-C5 Store Access Fault (`wifi_scanner.h`, `channel_analyzer.h`)**:
+  - Moved `wifi_country_t vnCountry` from `static const` (flash `.rodata`) to stack-allocated RAM, preventing `esp_wifi_set_country()` from triggering a `Store access fault` panic when writing internal fields on ESP32-C5.
+- **ESP32 OTA Partition Fit (`bluetooth_scanner.h`, `platformio.ini`)**:
+  - Replaced `BluetoothSerial` (SPP/RFCOMM) with direct ESP-IDF Classic BT GAP discovery (`esp_bt_gap_start_discovery` via `<esp_gap_bt_api.h>`) and added `lib_ignore = BluetoothSerial` on `esp32dev`.
+  - Enabled `-fno-exceptions` and unflagged default `CORE_DEBUG_LEVEL` on `esp32dev`, `esp32c3`, `esp32s3`, and `esp32c6`, reducing `esp32dev` `firmware.bin` below the `0x1E0000` (1,966,080-byte) OTA partition limit and eliminating `CORE_DEBUG_LEVEL` redefinition warnings.
+- **CI Release Workflow (`.github/workflows/build-release.yml`)**:
+  - Upgraded `actions/checkout` to `v6` and `actions/setup-python` to `v6` for Node 24 runner compatibility.
+
+---
+
 ## [1.3.1] - 2026-12-12
 
 ### Added & Fixed (Power Modes, ESP32-C5 Presets, PSRAM-less TLS Heap & VN Regulatory Domain)

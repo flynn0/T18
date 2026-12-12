@@ -9,7 +9,8 @@
 class WifiScanner {
 public:
     static void applyCountryVN() {
-        static const wifi_country_t vnCountry = {
+        // Must reside in RAM (not static const in flash): ESP32-C5 wifi_set_country() mutates fields in-place
+        wifi_country_t vnCountry = {
             .cc = "VN",
             .schan = 1,
             .nchan = 13,
