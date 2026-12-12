@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.1] - 2026-12-12
+
+### Added & Fixed (Power Modes, ESP32-C5 Presets, PSRAM-less TLS Heap & VN Regulatory Domain)
+- **Bluetooth Stack Architecture (`bluetooth_scanner.h`)**:
+  - Verified `esp32c3`, `esp32s3`, `esp32c5`, and `esp32c6` already use ESP-IDF's built-in NimBLE host (`CONFIG_BT_NIMBLE_ENABLED=y`) via Arduino-ESP32 `BLE`, while `esp32dev` retains Bluedroid (`CONFIG_BT_BLUEDROID_ENABLED=y`) for Classic BT (`BluetoothSerial`) + BLE.
+- **ESP32-C5 Mini & Waveshare ESP32-C5-WIFI6-KIT Support (`board_pins.h`, `led_controller.h`, `app_config.h`, `captive_portal.h`)**:
+  - Added selectable presets for ESP32-C5 Mini (`GPIO 23` active-low LED) and Waveshare ESP32-C5-WIFI6-KIT (`GPIO 27` WS2812B RGB LED, `GPIO 6` BAT_ADC 200k/100k divider), persisted `led_active_low` in NVS, and enabled `rgbLedWrite()` for ESP32-C5.
+- **PSRAM-less TLS Heap Fix (`app_main.h`, `bluetooth_scanner.h`)**:
+  - Split core telemetry payloads on low-heap/non-PSRAM boards, deferred early OTA checks until telemetry vectors are freed, and added a BT controller memory release fallback before TLS when `maxAlloc < 24576`.
+- **Configurable Power Modes & Remote Sync (`app_state.h`, `app_main.h`, `ntp_sync.h`, `api_client.h`, `admin.ts`, `frontend.ts`)**:
+  - Added `PowerMode` (`Auto`, `Mode 0: Deep Sleep 30m`, `Mode 1: Light Sleep 10m`, `Mode 2: Always-On 2m`), `Enable Light Sleep on Battery` toggle, `RTC_DATA_ATTR` state persistence across Deep Sleep wakes, and remote `power_mode` configuration in the Web UI Edit Station modal.
+- **Vietnam Regulatory Domain (`wifi_scanner.h`, `channel_analyzer.h`)**:
+  - Configured `esp_wifi_set_country` to `"VN"` for 2.4 GHz and 5 GHz scanning.
+
+---
+
 ## [1.3.0] - 2026-12-11
 
 ### Added & Enhanced (5 GHz Dual-Band, ESP32-C6, BLE 5.x & Environmental Sensors, 802.15.4/Matter, Battery Chart Axis)

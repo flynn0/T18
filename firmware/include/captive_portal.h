@@ -223,8 +223,16 @@ private:
         html += String(config.hw.board_name);
         html += F("'></div>");
 
-        // Power Management / Power Bank Keep-Alive
+        // Power Management / Power Mode & Power Bank Keep-Alive
         html += F("<div class='section-title'>Power Management</div>");
+        html += F("<div class='field'><label for='pwr_mode'>Power Mode</label>"
+                  "<select id='pwr_mode' name='pwr_mode'>");
+        html += "<option value='0'" + String(config.power_mode == POWER_AUTO ? " selected" : "") + ">Auto (Battery ADC &le; 4.2V &rarr; 10m Light Sleep, USB &rarr; 2m Always-On)</option>";
+        html += "<option value='1'" + String(config.power_mode == POWER_DEEP_SLEEP_30M ? " selected" : "") + ">Mode 0: Ultra-Low Power (Deep Sleep, 30-min cycle)</option>";
+        html += "<option value='2'" + String(config.power_mode == POWER_LIGHT_SLEEP_10M ? " selected" : "") + ">Mode 1: Balanced Battery (Light Sleep, 10-min cycle)</option>";
+        html += "<option value='3'" + String(config.power_mode == POWER_ALWAYS_ON_2M ? " selected" : "") + ">Mode 2: Always-On USB/AC (2-min subcycles, no sleep)</option>";
+        html += F("</select></div>");
+
         html += F("<div class='field chk-row'>"
                   "<input type='checkbox' class='chk' id='pb_alive' name='pb_alive' value='1'");
         if (config.powerbank_keepalive) {
@@ -233,6 +241,15 @@ private:
         html += F("><div><label for='pb_alive' class='chk-lbl'>Power Bank Keep-Alive</label>"
                   "<span class='chk-hint'>"
                   "Wake every 20s (120ms burst) to prevent USB power bank shutoff; uses 10m cycle / 30m scan.</span></div></div>");
+
+        html += F("<div class='field chk-row'>"
+                  "<input type='checkbox' class='chk' id='ls_en' name='ls_en' value='1'");
+        if (config.light_sleep_enabled) {
+            html += F(" checked");
+        }
+        html += F("><div><label for='ls_en' class='chk-lbl'>Enable Light Sleep on Battery</label>"
+                  "<span class='chk-hint'>"
+                  "Use hardware Light Sleep between 10m battery cycles. Disable to keep USB-Serial active or avoid wake issues.</span></div></div>");
 
         // Monitored Networks
         html += F("<div class='section-title'>Monitored Wi-Fi Networks</div>");
@@ -380,7 +397,11 @@ private:
         _led.setActiveLow(config.hw.led_active_low);
 
         // Power Management
+        uint8_t pwrMode = _server.hasArg("pwr_mode") ? (uint8_t)_server.arg("pwr_mode").toInt() : POWER_AUTO;
+        if (pwrMode > POWER_ALWAYS_ON_2M) pwrMode = POWER_AUTO;
+        config.power_mode = pwrMode;
         config.powerbank_keepalive = _server.hasArg("pb_alive");
+        config.light_sleep_enabled = _server.hasArg("ls_en");
 
         // Backup Internet Connection
         config.backup_enabled = _server.hasArg("bkp_en");

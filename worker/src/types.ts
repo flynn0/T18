@@ -44,6 +44,7 @@ export interface StationRemoteConfigPayload {
   config_version?: number;
   station_id?: string;
   description?: string;
+  power_mode?: number;
   networks: MonitoredNetworkItem[];
 }
 

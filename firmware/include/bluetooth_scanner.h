@@ -263,6 +263,11 @@ private:
             return;
         }
 
+        std::vector<uint64_t> observedMacs;
+        observedMacs.reserve(64);
+        std::vector<BleDeviceRecord> uniqueDevices;
+        uniqueDevices.reserve(60);
+
         BLEDevice::init("WIFI-Mon");
         BLEScan* pBLEScan = BLEDevice::getScan();
         if (!pBLEScan) {
@@ -270,11 +275,6 @@ private:
             BLEDevice::deinit(false);
             return;
         }
-
-        std::vector<uint64_t> observedMacs;
-        observedMacs.reserve(64);
-        std::vector<BleDeviceRecord> uniqueDevices;
-        uniqueDevices.reserve(60);
 
 #if defined(SOC_BLE_50_SUPPORTED) && defined(CONFIG_BLUEDROID_ENABLED)
         ExtScanHandler extHandler;

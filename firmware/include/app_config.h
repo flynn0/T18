@@ -83,6 +83,9 @@ public:
         config.hw.has_802154 = prefs.getBool("has_154", config.hw.has_802154);
 
         config.powerbank_keepalive = prefs.getBool("pb_alive", false);
+        config.light_sleep_enabled = prefs.getBool("ls_en", true);
+        config.power_mode = prefs.getUChar("pwr_mode", POWER_AUTO);
+        if (config.power_mode > POWER_ALWAYS_ON_2M) config.power_mode = POWER_AUTO;
         config.is_configured = prefs.getBool("is_cfg", (strlen(config.station_id) > 0 && config.network_count > 0));
         config.is_canary = prefs.getBool("is_canary", false);
         prefs.end();
@@ -141,6 +144,8 @@ public:
         prefs.putBool("has_154", config.hw.has_802154);
 
         prefs.putBool("pb_alive", config.powerbank_keepalive);
+        prefs.putBool("ls_en", config.light_sleep_enabled);
+        prefs.putUChar("pwr_mode", config.power_mode);
         prefs.putBool("is_canary", config.is_canary);
         prefs.putBool("is_cfg", config.is_configured);
         prefs.end();

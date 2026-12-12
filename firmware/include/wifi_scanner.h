@@ -8,6 +8,17 @@
 
 class WifiScanner {
 public:
+    static void applyCountryVN() {
+        static const wifi_country_t vnCountry = {
+            .cc = "VN",
+            .schan = 1,
+            .nchan = 13,
+            .max_tx_power = 20,
+            .policy = WIFI_COUNTRY_POLICY_MANUAL
+        };
+        esp_wifi_set_country(&vnCountry);
+    }
+
     static std::vector<SurveyItem> performScan(uint32_t &scanDurationMs) {
         std::vector<SurveyItem> results;
         Serial.println(F("[Scanner] Scanning Wi-Fi spectrum..."));
@@ -17,6 +28,7 @@ public:
 #if defined(SOC_WIFI_SUPPORT_5G) && SOC_WIFI_SUPPORT_5G
         WiFi.setBandMode(WIFI_BAND_MODE_AUTO);
 #endif
+        applyCountryVN();
         WiFi.disconnect();
         delay(100);
 
