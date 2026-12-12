@@ -77,6 +77,10 @@ struct BluetoothScanResult {
 
 class BluetoothScanner {
 public:
+    static void releaseControllerMemory() {
+        BLEDevice::deinit(true);
+    }
+
     static BluetoothScanResult performScan(uint32_t bleDurationSec = 4, uint32_t classicDurationMs = 2000, bool activeBleScan = false) {
         BluetoothScanResult result;
         result.scan_mode = activeBleScan ? "active" : "passive";

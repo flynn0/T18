@@ -232,7 +232,8 @@ public:
             if (ntpConnected) {
                 _ntp.syncTime();
                 uint64_t ntpEpoch = _ntp.getCurrentEpoch();
-                if (_lastOtaCheckEpoch == 0 || (ntpEpoch >= _lastOtaCheckEpoch + 3600)) {
+                if ((_lastOtaCheckEpoch == 0 || (ntpEpoch >= _lastOtaCheckEpoch + 3600)) &&
+                    (psramFound() || ESP.getMaxAllocHeap() >= 32768)) {
                     _lastOtaCheckEpoch = ntpEpoch;
                     bool updating = OtaManager::checkForUpdate(_config.worker_url, _config.station_id,
                                                                FIRMWARE_VERSION, _config.hw,
@@ -589,9 +590,18 @@ private:
                                   const std::vector<uint8_t> &visibleMonitoredIndices,
                                   bool backupApVisible) {
         bool uploadSuccess = false;
+        bool btMemReleased = false;
 
         // Lambda to execute upload and OTA check once connected to an AP
         auto doUpload = [&](const char *apName) -> bool {
+            if (!psramFound() && ESP.getMaxAllocHeap() < 24576 && !btMemReleased) {
+                Serial.printf("[Main] Low contiguous heap (free=%u, maxAlloc=%u); releasing BT controller memory for TLS...\n",
+                              (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+                BluetoothScanner::releaseControllerMemory();
+                btMemReleased = true;
+                delay(50);
+            }
+
             if (!_configMgr.hasDeviceToken()) {
                 ensureDeviceRegistered();
             }
@@ -605,9 +615,29 @@ private:
             // 1. Transmit current cycle first, freeing each heavy vector immediately to maximize contiguous heap
             TelemetryResponseFlags respFlags;
             bool ok = false;
-            {
-                String corePayload = serializeCycleJson(cycle, true, false, false, false);
+            bool splitCore = (!psramFound() || ESP.getMaxAllocHeap() < 32768);
+            if (!splitCore) {
+                String corePayload = serializeCycleJson(cycle, true, false, false, false, true, true);
                 ok = ApiClient::uploadTelemetry(_config.worker_url, token, corePayload, &respFlags);
+            } else {
+                {
+                    String measPayload = serializeCycleJson(cycle, true, false, false, false, false, false);
+                    ok = ApiClient::uploadTelemetry(_config.worker_url, token, measPayload, &respFlags);
+                }
+                if (ok) {
+                    releaseVector(cycle.measurements);
+                    if (cycle.has_channel_utilization && !cycle.channel_utilization.empty()) {
+                        String chanPayload = serializeCycleJson(cycle, false, false, false, false, true, false);
+                        ApiClient::uploadTelemetry(_config.worker_url, token, chanPayload);
+                        releaseVector(cycle.channel_utilization);
+                    }
+                    if (cycle.has_bluetooth) {
+                        String btPayload = serializeCycleJson(cycle, false, false, false, false, false, true);
+                        ApiClient::uploadTelemetry(_config.worker_url, token, btPayload);
+                        releaseVector(cycle.bluetooth.ble_devices);
+                        releaseVector(cycle.bluetooth.classic_devices);
+                    }
+                }
             }
 
             auto uploadPart = [&](bool sur, bool diag, bool rad) {
@@ -742,12 +772,18 @@ private:
             }
         }
 
+        if (btMemReleased) {
+            Serial.println(F("[Main] Restarting to restore Bluetooth controller memory after TLS upload..."));
+            delay(200);
+            ESP.restart();
+        }
         return uploadSuccess;
     }
 
     String serializeCycleJson(const CycleTelemetry &cycle, bool includeCore = true,
                               bool includeSurvey = true, bool includeDiag = true,
-                              bool includeRadio154 = true) {
+                              bool includeRadio154 = true, bool includeChan = true,
+                              bool includeBt = true) {
         JsonDocument doc;
         doc["station_id"] = cycle.station_id;
         doc["timestamp"] = cycle.timestamp;
@@ -823,7 +859,7 @@ private:
             }
         }
 
-        if (includeCore && cycle.has_channel_utilization) {
+        if (includeChan && cycle.has_channel_utilization) {
             JsonArray arrChan = doc["channel_utilization"].to<JsonArray>();
             for (const auto &item : cycle.channel_utilization) {
                 JsonObject co = arrChan.add<JsonObject>();
@@ -841,7 +877,7 @@ private:
             }
         }
 
-        if (includeCore && cycle.has_bluetooth) {
+        if (includeBt && cycle.has_bluetooth) {
             JsonObject bt = doc["bluetooth"].to<JsonObject>();
             bt["scan_duration_ms"] = cycle.bluetooth.scan_duration_ms;
             bt["scan_mode"] = cycle.bluetooth.scan_mode;

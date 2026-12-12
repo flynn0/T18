@@ -75,6 +75,7 @@ public:
         }
         config.hw.status_led_pin = prefs.getChar("led_pin", config.hw.status_led_pin);
         config.hw.rgb_led_pin = prefs.getChar("rgb_pin", config.hw.rgb_led_pin);
+        config.hw.led_active_low = prefs.getBool("led_inv", config.hw.led_active_low);
         config.hw.battery_pin = prefs.getChar("bat_pin", config.hw.battery_pin);
         config.hw.battery_divider = prefs.getFloat("bat_div", config.hw.battery_divider);
         config.hw.has_5ghz = prefs.getBool("has_5g", config.hw.has_5ghz);
@@ -132,6 +133,7 @@ public:
         prefs.putString("hw_name", config.hw.board_name);
         prefs.putChar("led_pin", config.hw.status_led_pin);
         prefs.putChar("rgb_pin", config.hw.rgb_led_pin);
+        prefs.putBool("led_inv", config.hw.led_active_low);
         prefs.putChar("bat_pin", config.hw.battery_pin);
         prefs.putFloat("bat_div", config.hw.battery_divider);
         prefs.putBool("has_5g", config.hw.has_5ghz);

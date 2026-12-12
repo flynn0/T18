@@ -184,7 +184,8 @@ private:
         html += "<option value='2'" + String(config.hw.board_type == BOARD_DEVKIT ? " selected" : "") + ">ESP32 DevKit V1 (LED: GPIO 2, No Battery)</option>";
         html += "<option value='4'" + String(config.hw.board_type == BOARD_C3_SUPERMINI ? " selected" : "") + ">ESP32-C3 Super Mini (LED: GPIO 8, No Battery)</option>";
         html += "<option value='5'" + String(config.hw.board_type == BOARD_ESP32S3 ? " selected" : "") + ">ESP32-S3 DevKit (LED: GPIO 2, No Battery)</option>";
-        html += "<option value='6'" + String(config.hw.board_type == BOARD_ESP32C5 ? " selected" : "") + ">ESP32-C5 Dual-Band (Wi-Fi 6 / 2.4 &amp; 5 GHz, LED: GPIO 8)</option>";
+        html += "<option value='6'" + String(config.hw.board_type == BOARD_ESP32C5 ? " selected" : "") + ">ESP32-C5 Mini (Wi-Fi 6 / 2.4 &amp; 5 GHz, LED: GPIO 23 Active-Low, No Battery)</option>";
+        html += "<option value='8'" + String(config.hw.board_type == BOARD_ESP32C5_WAVESHARE ? " selected" : "") + ">Waveshare ESP32-C5-WIFI6-KIT (RGB: GPIO 27, Battery: GPIO 6, 200k/100k)</option>";
         html += "<option value='7'" + String(config.hw.board_type == BOARD_ESP32C6 ? " selected" : "") + ">ESP32-C6 Multi-Radio (Wi-Fi 6 / BLE 5 / Zigbee &amp; Thread, RGB: GPIO 8)</option>";
         html += "<option value='3'" + String(config.hw.board_type == BOARD_CUSTOM ? " selected" : "") + ">Custom Board (Manual Configuration)</option>";
         html += F("</select></div>");
@@ -194,20 +195,33 @@ private:
                   "<input type='number' id='led_pin' name='led_pin' value='");
         html += String(config.hw.status_led_pin);
         html += F("'></div>"
+                  "<div class='field'><label for='rgb_pin'>WS2812 RGB Pin (-1 to disable)</label>"
+                  "<input type='number' id='rgb_pin' name='rgb_pin' value='");
+        html += String(config.hw.rgb_led_pin);
+        html += F("'></div></div>");
+
+        html += F("<div class='field chk-row' style='margin-top:0;margin-bottom:1rem'>"
+                  "<input type='checkbox' class='chk' id='led_inv' name='led_inv' value='1'");
+        if (config.hw.led_active_low) {
+            html += F(" checked");
+        }
+        html += F("><div><label for='led_inv' class='chk-lbl'>Active-Low Status LED (LOW = ON)</label>"
+                  "<span class='chk-hint'>Enable for boards with inverted status LED (e.g. C3 SuperMini GPIO 8, C5 Mini GPIO 23).</span></div></div>");
+
+        html += F("<div class='row'>"
                   "<div class='field'><label for='bat_pin'>Battery ADC Pin (-1 to disable)</label>"
                   "<input type='number' id='bat_pin' name='bat_pin' value='");
         html += String(config.hw.battery_pin);
+        html += F("'></div>"
+                  "<div class='field'><label for='bat_div'>Battery Divider Ratio</label>"
+                  "<input type='number' step='0.001' id='bat_div' name='bat_div' value='");
+        html += String(config.hw.battery_divider, 3);
         html += F("'></div></div>");
 
-        html += F("<div class='row'>"
-                  "<div class='field'><label for='bat_div'>Battery Divider Ratio</label>"
-                  "<input type='number' step='0.01' id='bat_div' name='bat_div' value='");
-        html += String(config.hw.battery_divider, 2);
-        html += F("'></div>"
-                  "<div class='field'><label for='hw_name'>Hardware Label</label>"
+        html += F("<div class='field'><label for='hw_name'>Hardware Label</label>"
                   "<input type='text' id='hw_name' name='hw_name' value='");
         html += String(config.hw.board_name);
-        html += F("'></div></div>");
+        html += F("'></div>");
 
         // Power Management / Power Bank Keep-Alive
         html += F("<div class='section-title'>Power Management</div>");
@@ -295,16 +309,19 @@ private:
                   "function updateHwPreset(){"
                   "  const t = parseInt(document.getElementById('hw_type').value);"
                   "  const led = document.getElementById('led_pin');"
+                  "  const rgb = document.getElementById('rgb_pin');"
+                  "  const inv = document.getElementById('led_inv');"
                   "  const bat = document.getElementById('bat_pin');"
                   "  const div = document.getElementById('bat_div');"
                   "  const lbl = document.getElementById('hw_name');"
-                  "  if(t===0){led.value=5;bat.value=35;div.value='0.50';lbl.value='T18';}"
-                  "  else if(t===1){led.value=21;bat.value=35;div.value='0.50';lbl.value='T8';}"
-                  "  else if(t===2){led.value=2;bat.value=-1;div.value='0.50';lbl.value='DevKitV1';}"
-                  "  else if(t===4){led.value=8;bat.value=-1;div.value='0.50';lbl.value='C3SuperMini';}"
-                  "  else if(t===5){led.value=2;bat.value=-1;div.value='0.50';lbl.value='ESP32S3';}"
-                  "  else if(t===6){led.value=8;bat.value=-1;div.value='0.33';lbl.value='ESP32C5';}"
-                  "  else if(t===7){led.value=8;bat.value=-1;div.value='0.50';lbl.value='ESP32C6';}"
+                  "  if(t===0){led.value=5;rgb.value=-1;inv.checked=false;bat.value=35;div.value='0.500';lbl.value='T18';}"
+                  "  else if(t===1){led.value=21;rgb.value=-1;inv.checked=false;bat.value=35;div.value='0.500';lbl.value='T8';}"
+                  "  else if(t===2){led.value=2;rgb.value=-1;inv.checked=false;bat.value=-1;div.value='0.500';lbl.value='DevKitV1';}"
+                  "  else if(t===4){led.value=8;rgb.value=-1;inv.checked=true;bat.value=-1;div.value='0.500';lbl.value='C3SuperMini';}"
+                  "  else if(t===5){led.value=2;rgb.value=-1;inv.checked=false;bat.value=-1;div.value='0.500';lbl.value='ESP32S3';}"
+                  "  else if(t===6){led.value=23;rgb.value=-1;inv.checked=true;bat.value=-1;div.value='0.333';lbl.value='ESP32C5';}"
+                  "  else if(t===8){led.value=27;rgb.value=27;inv.checked=false;bat.value=6;div.value='0.333';lbl.value='ESP32C5';}"
+                  "  else if(t===7){led.value=8;rgb.value=8;inv.checked=false;bat.value=-1;div.value='0.500';lbl.value='ESP32C6';}"
                   "  else if(t===3){lbl.value='Custom';}"
                   "}"
                   "</script></body></html>");
@@ -351,9 +368,8 @@ private:
             strlcpy(config.hw.board_name, hwName.c_str(), sizeof(config.hw.board_name));
         }
         config.hw.status_led_pin = (int8_t)_server.arg("led_pin").toInt();
-        if (hwType == BOARD_ESP32C6) {
-            config.hw.rgb_led_pin = config.hw.status_led_pin;
-        }
+        config.hw.rgb_led_pin = _server.hasArg("rgb_pin") ? (int8_t)_server.arg("rgb_pin").toInt() : -1;
+        config.hw.led_active_low = _server.hasArg("led_inv");
         config.hw.battery_pin = (int8_t)_server.arg("bat_pin").toInt();
         config.hw.battery_divider = _server.arg("bat_div").toFloat();
         if (config.hw.battery_divider <= 0.01f) config.hw.battery_divider = 0.5f;
