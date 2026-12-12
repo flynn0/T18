@@ -628,12 +628,14 @@ private:
 
         // Lambda to execute upload and OTA check once connected to an AP
         auto doUpload = [&](const char *apName) -> bool {
-            if (!psramFound() && ESP.getMaxAllocHeap() < 24576 && !btMemReleased) {
-                Serial.printf("[Main] Low contiguous heap (free=%u, maxAlloc=%u); releasing BT controller memory for TLS...\n",
+            if (!psramFound() && (ESP.getMaxAllocHeap() < 40960 || ESP.getFreeHeap() < 81920) && !btMemReleased) {
+                Serial.printf("[Main] Low heap for TLS (free=%u, maxAlloc=%u); releasing BT controller memory...\n",
                               (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
                 BluetoothScanner::releaseControllerMemory();
                 btMemReleased = true;
                 delay(50);
+                Serial.printf("[Main] Heap after BT release: free=%u, maxAlloc=%u\n",
+                              (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
             }
 
             if (!_configMgr.hasDeviceToken()) {
@@ -649,28 +651,41 @@ private:
             // 1. Transmit current cycle first, freeing each heavy vector immediately to maximize contiguous heap
             TelemetryResponseFlags respFlags;
             bool ok = false;
-            bool splitCore = (!psramFound() || ESP.getMaxAllocHeap() < 32768);
-            if (!splitCore) {
-                String corePayload = serializeCycleJson(cycle, true, false, false, false, true, true);
-                ok = ApiClient::uploadTelemetry(_config.worker_url, token, corePayload, &respFlags);
-            } else {
-                {
-                    String measPayload = serializeCycleJson(cycle, true, false, false, false, false, false);
-                    ok = ApiClient::uploadTelemetry(_config.worker_url, token, measPayload, &respFlags);
+            bool usedSplitCore = false;
+            auto tryUploadCore = [&]() -> bool {
+                usedSplitCore = (!psramFound() || ESP.getMaxAllocHeap() < 32768);
+                if (!usedSplitCore) {
+                    String corePayload = serializeCycleJson(cycle, true, false, false, false, true, true);
+                    return ApiClient::uploadTelemetry(_config.worker_url, token, corePayload, &respFlags);
                 }
-                if (ok) {
-                    releaseVector(cycle.measurements);
-                    if (cycle.has_channel_utilization && !cycle.channel_utilization.empty()) {
-                        String chanPayload = serializeCycleJson(cycle, false, false, false, false, true, false);
-                        ApiClient::uploadTelemetry(_config.worker_url, token, chanPayload);
-                        releaseVector(cycle.channel_utilization);
-                    }
-                    if (cycle.has_bluetooth) {
-                        String btPayload = serializeCycleJson(cycle, false, false, false, false, false, true);
-                        ApiClient::uploadTelemetry(_config.worker_url, token, btPayload);
-                        releaseVector(cycle.bluetooth.ble_devices);
-                        releaseVector(cycle.bluetooth.classic_devices);
-                    }
+                String measPayload = serializeCycleJson(cycle, true, false, false, false, false, false);
+                return ApiClient::uploadTelemetry(_config.worker_url, token, measPayload, &respFlags);
+            };
+
+            ok = tryUploadCore();
+            if (!ok && !psramFound() && !btMemReleased) {
+                Serial.printf("[Main] TLS upload failed (free=%u, maxAlloc=%u); releasing BT controller memory and retrying...\n",
+                              (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+                BluetoothScanner::releaseControllerMemory();
+                btMemReleased = true;
+                delay(50);
+                Serial.printf("[Main] Heap after BT release: free=%u, maxAlloc=%u\n",
+                              (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+                ok = tryUploadCore();
+            }
+
+            if (ok && usedSplitCore) {
+                releaseVector(cycle.measurements);
+                if (cycle.has_channel_utilization && !cycle.channel_utilization.empty()) {
+                    String chanPayload = serializeCycleJson(cycle, false, false, false, false, true, false);
+                    ApiClient::uploadTelemetry(_config.worker_url, token, chanPayload);
+                    releaseVector(cycle.channel_utilization);
+                }
+                if (cycle.has_bluetooth) {
+                    String btPayload = serializeCycleJson(cycle, false, false, false, false, false, true);
+                    ApiClient::uploadTelemetry(_config.worker_url, token, btPayload);
+                    releaseVector(cycle.bluetooth.ble_devices);
+                    releaseVector(cycle.bluetooth.classic_devices);
                 }
             }
 
