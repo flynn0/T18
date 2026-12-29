@@ -430,13 +430,15 @@ export function renderDashboardHtml(): string {
       margin-bottom: 2px;
     }
     .heatmap-row-label {
-      width: 44px;
-      min-width: 44px;
+      width: 54px;
+      min-width: 54px;
+      flex-shrink: 0;
       font-size: 0.72rem;
       font-weight: 600;
       color: var(--text-muted);
       text-align: right;
       padding-right: 6px;
+      white-space: nowrap;
     }
     .heatmap-cells-wrap {
       display: flex;
@@ -1024,10 +1026,11 @@ export function renderDashboardHtml(): string {
       <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9.44 2.02-12 5.29l1.41 1.42C3.59 7.02 7.55 5.17 12 5.17s8.41 1.85 10.59 4.54L24 8.29C21.44 5.02 16.97 3 12 3zm0 4.33c-3.69 0-7.01 1.5-9.02 3.91l1.42 1.41C6.07 10.97 8.87 9.67 12 9.67s5.93 1.3 7.6 3.01l1.42-1.41C19.01 8.83 15.69 7.33 12 7.33zm0 4.34c-2.4 0-4.57.97-6.04 2.54l1.42 1.42C8.42 14.54 10.09 13.67 12 13.67s3.58.87 4.62 1.96l1.42-1.42C16.57 12.64 14.4 11.67 12 11.67zM12 16c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
       <div>
         <span class="brand-title">T18 Monitor</span>
-        <span class="brand-tag">v1.3.3</span>
+        <span class="brand-tag">v1.4.0</span>
       </div>
     </a>
     <div class="header-controls">
+      <button id="fleetOverviewBtn" onclick="openFleetModal()" title="View all stations side-by-side in Fleet Overview">🏠 Fleet</button>
       <select id="stationSelect" onchange="switchStation(this.value)">
         <option value="">Loading stations...</option>
       </select>
@@ -1050,6 +1053,7 @@ export function renderDashboardHtml(): string {
           <div id="stBatteryRunTimeText"></div>
           <div id="stBatteryEstTimeText"></div>
         </div>
+        <div id="stHealthRow" style="display: none; margin-top: 0.45rem; flex-wrap: wrap; gap: 0.4rem; align-items: center;"></div>
       </div>
       <div class="station-header-badges" style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
         <div id="stBatteryBadge" class="battery-badge" style="display: none;" title="Battery Status" onclick="toggleBatteryGraph(true)">
@@ -1205,6 +1209,9 @@ export function renderDashboardHtml(): string {
         <canvas id="channelUtilChart"></canvas>
       </div>
 
+      <!-- Actionable Channel Recommendations & 2.4 GHz <-> Zigbee/Thread Overlap -->
+      <div id="channelRecCard" style="display: none; margin-top: 0.9rem; padding: 0.75rem 0.95rem; border-radius: 0.5rem; border: 1px solid var(--card-border); background: rgba(56, 189, 248, 0.05); font-size: 0.8rem; line-height: 1.5;"></div>
+
       <!-- Per-Channel Utilization Matrix Drawer / Table -->
       <div style="margin-top: 1rem; border-top: 1px solid var(--card-border); padding-top: 0.85rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;" onclick="toggleChannelTable()">
@@ -1242,7 +1249,11 @@ export function renderDashboardHtml(): string {
             <span id="channelHeatmapTitle" style="font-size: 0.85rem; font-weight: 600; color: var(--text-main);">24-Hour Spectrum &amp; BLE Heatmap (13 Channels + BLE)</span>
             <span id="channelHeatmapSub" style="font-size: 0.72rem; color: var(--text-muted);">(48 &times; 30-min Intervals, 13 Wi-Fi Channels + Unique BLE Devices)</span>
           </div>
-          <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+            <div style="display: inline-flex; align-items: center; border: 1px solid var(--card-border); border-radius: 0.375rem; overflow: hidden; background: var(--input-bg);" onclick="event.stopPropagation()" title="Adjust heatmap color floor to the lowest recorded value in each field">
+              <button id="btnHeatmapFloorAbs" class="timeframe-btn active" onclick="setHeatmapFloorOffset(false)" title="Use fixed zero-based color scale">0-Base</button>
+              <button id="btnHeatmapFloorAuto" class="timeframe-btn" onclick="setHeatmapFloorOffset(true)" title="Map lowest recorded value in each field to the bottom of the color scale (missing data remains gray)">Auto Floor</button>
+            </div>
             <div style="display: flex; align-items: center; gap: 0.35rem;" onclick="event.stopPropagation()">
               <label for="heatmapPaletteSelect" style="font-size: 0.72rem; color: var(--text-muted); font-weight: 600;">Scheme:</label>
               <select id="heatmapPaletteSelect" onchange="changeHeatmapPalette(this.value)" style="padding: 0.2rem 0.45rem; font-size: 0.72rem; border-radius: 0.3rem; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--card-border); outline: none;">
@@ -1261,7 +1272,7 @@ export function renderDashboardHtml(): string {
             <div style="display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap;">
               <span style="color: var(--text-muted); margin-right: 3px;">Airtime:</span>
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#0f2942; border-radius:2px;" title="&le; 2% (Quiet)"></span>
-              <span style="color:var(--text-muted); margin-right:2px;">&le;2%</span>
+              <span id="airtimeLegendLowText" style="color:var(--text-muted); margin-right:2px;">&le;2%</span>
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#0284c7; border-radius:2px;" title="2% - 5%"></span>
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#06b6d4; border-radius:2px;" title="5% - 8%"></span>
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#0d9488; border-radius:2px;" title="8% - 12%"></span>
@@ -1269,16 +1280,16 @@ export function renderDashboardHtml(): string {
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#22c55e; border-radius:2px;" title="16% - 20%"></span>
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#84cc16; border-radius:2px;" title="20% - 25%"></span>
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#eab308; border-radius:2px;" title="25% - 30%"></span>
-              <span style="color:var(--text-muted); margin-left:1px; margin-right:3px;">5–30%</span>
+              <span id="airtimeLegendMidText" style="color:var(--text-muted); margin-left:1px; margin-right:3px;">5–30%</span>
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#f97316; border-radius:2px;" title="30% - 40%"></span>
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#ef4444; border-radius:2px;" title="40% - 55%"></span>
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#dc2626; border-radius:2px;" title="55% - 70%"></span>
               <span class="airtime-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#d946ef; border-radius:2px;" title="&gt; 70% (Outlier Spike)"></span>
-              <span style="color:#d946ef; font-weight:600; margin-left:2px; margin-right:6px;">&gt;70% Spike</span>
+              <span id="airtimeLegendHighText" style="color:#d946ef; font-weight:600; margin-left:2px; margin-right:6px;">&gt;70% Spike</span>
               <span style="display:inline-block; width:1px; height:12px; background:var(--card-border); margin:0 4px;"></span>
               <span style="color: #38bdf8; font-weight: 600; margin-right: 3px;">BLE:</span>
               <span class="ble-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#0f2942; border-radius:2px;" title="0 devices"></span>
-              <span style="color:var(--text-muted); margin-right:2px;">0</span>
+              <span id="bleLegendLowText" style="color:var(--text-muted); margin-right:2px;">0</span>
               <span class="ble-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#06b6d4; border-radius:2px;" title="1 - 3 devices"></span>
               <span class="ble-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#10b981; border-radius:2px;" title="4 - 8 devices"></span>
               <span class="ble-legend-swatch" style="display:inline-block; width:12px; height:10px; background:#eab308; border-radius:2px;" title="9 - 15 devices"></span>
@@ -1310,6 +1321,10 @@ export function renderDashboardHtml(): string {
             <div style="display: inline-flex; border: 1px solid var(--card-border); border-radius: 0.375rem; overflow: hidden; background: var(--input-bg);" onclick="event.stopPropagation()">
               <button id="btnWeeklyModeMax" class="timeframe-btn active" onclick="setWeeklyHeatmapMode('max')">Max (Peak)</button>
               <button id="btnWeeklyModeAvg" class="timeframe-btn" onclick="setWeeklyHeatmapMode('avg')">Average</button>
+            </div>
+            <div style="display: inline-flex; border: 1px solid var(--card-border); border-radius: 0.375rem; overflow: hidden; background: var(--input-bg);" onclick="event.stopPropagation()" title="Adjust heatmap color floor to the lowest recorded value in each field">
+              <button id="btnWeeklyFloorAbs" class="timeframe-btn active" onclick="setHeatmapFloorOffset(false)" title="Use fixed zero-based color scale">0-Base</button>
+              <button id="btnWeeklyFloorAuto" class="timeframe-btn" onclick="setHeatmapFloorOffset(true)" title="Map lowest recorded value in each field to the bottom of the color scale (missing data remains gray)">Auto Floor</button>
             </div>
             <span id="weeklyHeatmapExpandIcon" style="font-size: 0.8rem; color: var(--text-muted);">▼</span>
           </div>
@@ -1375,6 +1390,7 @@ export function renderDashboardHtml(): string {
       <div class="main-chart-wrap">
         <canvas id="trendChart"></canvas>
       </div>
+      <div id="roamingEventsStrip" style="display: none; margin-top: 0.65rem; font-size: 0.78rem; color: var(--text-muted); flex-wrap: wrap; gap: 0.4rem; align-items: center;"></div>
     </div>
 
     <!-- Individual Target Latency Graphs -->
@@ -1580,13 +1596,29 @@ export function renderDashboardHtml(): string {
               <button id="btnSensTf24" class="timeframe-btn active" onclick="setSensorTimeframe(24)">24h</button>
               <button id="btnSensTf48" class="timeframe-btn" onclick="setSensorTimeframe(48)">48h</button>
               <button id="btnSensTf168" class="timeframe-btn" onclick="setSensorTimeframe(168)">7d</button>
+              <button id="btnSensTf720" class="timeframe-btn" onclick="setSensorTimeframe(720)">30d</button>
+              <button id="btnSensTf2160" class="timeframe-btn" onclick="setSensorTimeframe(2160)">90d</button>
             </div>
           </div>
-          <span style="font-size: 0.8rem; color: var(--text-muted);">Temperature, humidity &amp; battery telemetry from Xiaomi MiBeacon (0xFE95), Qingping, PVVX/ATC &amp; BTHome</span>
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Temperature, humidity &amp; battery telemetry from Xiaomi MiBeacon (0xFE95), Qingping, PVVX/ATC &amp; BTHome &bull; Click cards to select or compare</span>
+        </div>
+        <div id="bleSensorsCompareControls" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <div style="display: inline-flex; border: 1px solid var(--card-border); border-radius: 0.375rem; overflow: hidden; background: var(--input-bg);" title="Switch between single-sensor dual-axis view and multi-sensor comparison">
+            <button id="btnSensModeSingle" class="timeframe-btn active" onclick="setSensorViewMode('single')">Single</button>
+            <button id="btnSensModeCompare" class="timeframe-btn" onclick="setSensorViewMode('compare')">Compare</button>
+          </div>
+          <div id="bleSensorsMetricSwitch" style="display: none; border: 1px solid var(--card-border); border-radius: 0.375rem; overflow: hidden; background: var(--input-bg);" title="Select metric to compare across sensors">
+            <button id="btnSensMetricTemp" class="timeframe-btn active" onclick="setSensorCompareMetric('temp_c')">Temp (°C)</button>
+            <button id="btnSensMetricHum" class="timeframe-btn" onclick="setSensorCompareMetric('humidity')">Humidity (%)</button>
+            <button id="btnSensMetricBatt" class="timeframe-btn" onclick="setSensorCompareMetric('battery')">Battery (%)</button>
+          </div>
+          <button id="btnSensSelectAll" type="button" class="admin-btn secondary" style="display: none; padding: 0.22rem 0.55rem; font-size: 0.72rem;" onclick="selectAllBleSensors(true)">All</button>
+          <button id="btnSensSelectNone" type="button" class="admin-btn secondary" style="display: none; padding: 0.22rem 0.55rem; font-size: 0.72rem;" onclick="selectAllBleSensors(false)">Clear</button>
         </div>
       </div>
       <div id="bleSensorsCards" class="grid-cards" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.85rem;"></div>
-      <div class="main-chart-wrap" style="height: 220px;">
+      <div id="bleSensorChartStatus" style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: -0.45rem;"></div>
+      <div class="main-chart-wrap" style="height: 240px;">
         <canvas id="bleSensorChart"></canvas>
       </div>
     </div>
@@ -1753,7 +1785,7 @@ export function renderDashboardHtml(): string {
       <div class="modal-header">
         <div class="modal-title">
           <span>⚡ ESP32 Web Firmware Installer</span>
-          <span class="fw-badge">v1.3.3 Stable</span>
+          <span class="fw-badge">v1.4.0 Stable</span>
         </div>
         <button class="modal-close-btn" onclick="closeFlashModal()" title="Close dialog">✕</button>
       </div>
@@ -1948,7 +1980,7 @@ export function renderDashboardHtml(): string {
             <ul class="flash-step-list">
               <li class="flash-step-item">
                 <span class="flash-step-num">1</span>
-                <div><strong>Connect to Soft-AP:</strong> Search for Wi-Fi network <code>T18-Mon-XXXX</code> (where XXXX is the device MAC suffix) and connect (password <code>12345678</code> or open).</div>
+                <div><strong>Connect to Soft-AP:</strong> Search for Wi-Fi network <code>WIFI-Mon-XXXX</code> (where XXXX is the device MAC suffix) and connect (open Soft-AP).</div>
               </li>
               <li class="flash-step-item">
                 <span class="flash-step-num">2</span>
@@ -2068,8 +2100,15 @@ export function renderDashboardHtml(): string {
           <span>⚙️ Settings &amp; Fleet Management</span>
           <span id="adminStatusBadge" class="brand-tag">Guest</span>
         </div>
-        <div style="display:flex;align-items:center;gap:0.5rem;">
-          <button class="admin-btn secondary" onclick="exportData('json')" title="Export current station telemetry as JSON">⬇️ Export JSON</button>
+        <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+          <select id="exportDatasetSelect" title="Select dataset to export" style="padding:0.32rem 0.5rem;font-size:0.75rem;border-radius:0.375rem;background:var(--input-bg);color:var(--text-main);border:1px solid var(--card-border);">
+            <option value="measurements">Measurements</option>
+            <option value="sensors">BLE Sensors</option>
+            <option value="channels">Channel Airtime</option>
+            <option value="bluetooth">Bluetooth Summary</option>
+          </select>
+          <button class="admin-btn secondary" onclick="exportData('csv')" title="Export selected dataset as CSV">⬇️ CSV</button>
+          <button class="admin-btn secondary" onclick="exportData('json')" title="Export selected dataset as JSON">⬇️ JSON</button>
           <button id="adminLogoutBtn" class="admin-btn secondary" style="display:none;" onclick="adminLogout()">Log Out</button>
           <button class="modal-close-btn" onclick="closeSettingsModal()" title="Close dialog">✕</button>
         </div>
@@ -2111,6 +2150,7 @@ export function renderDashboardHtml(): string {
           <button id="tabBtnAdminDb" class="modal-tab-btn" onclick="switchAdminTab('db')">Database Size (D1)</button>
           <button id="tabBtnAdminCleanup" class="modal-tab-btn" onclick="switchAdminTab('cleanup')">Data Cleanup</button>
           <button id="tabBtnAdminOutliers" class="modal-tab-btn" onclick="switchAdminTab('outliers')">🛡️ Outliers</button>
+          <button id="tabBtnAdminAlerts" class="modal-tab-btn" onclick="switchAdminTab('alerts')">🔔 Alerts</button>
         </div>
 
         <div class="modal-body">
@@ -2386,6 +2426,90 @@ export function renderDashboardHtml(): string {
               </div>
             </div>
           </div>
+
+          <!-- Subtab 6: Automated Alerts & Webhooks -->
+          <div id="adminTabAlerts" style="display:none; flex-direction:column; gap:1.1rem;">
+            <div class="flash-guide-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+                <div>
+                  <h4 style="margin:0; font-size:0.95rem; color:var(--text-main);">🔔 Automated Alerts &amp; Webhook Notifications</h4>
+                  <div style="font-size:0.76rem; color:var(--text-muted);">Evaluated on every telemetry upload and every 15 minutes for offline detection.</div>
+                </div>
+                <label style="display:flex; align-items:center; gap:0.45rem; cursor:pointer; font-size:0.85rem; font-weight:600;">
+                  <input type="checkbox" id="alertEnabledCheck" />
+                  <span>Alerts Enabled</span>
+                </label>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.75rem;">
+                <div class="admin-input-group">
+                  <label for="alertWebhookType">Channel Type</label>
+                  <select id="alertWebhookType">
+                    <option value="discord">Discord Webhook</option>
+                    <option value="telegram">Telegram Bot</option>
+                    <option value="generic">Generic JSON Webhook</option>
+                  </select>
+                </div>
+                <div class="admin-input-group">
+                  <label for="alertWebhookUrl">Webhook URL (or leave blank to keep)</label>
+                  <input type="password" id="alertWebhookUrl" placeholder="https://discord.com/api/webhooks/..." />
+                  <div id="alertWebhookMasked" style="font-size:0.7rem; color:var(--text-muted); margin-top:0.2rem;"></div>
+                </div>
+                <div class="admin-input-group">
+                  <label for="alertTelegramChatId">Telegram Chat ID (Telegram only)</label>
+                  <input type="text" id="alertTelegramChatId" placeholder="-1001234567890" />
+                </div>
+                <div class="admin-input-group">
+                  <label for="alertOfflineMin">Offline Threshold (min)</label>
+                  <input type="number" id="alertOfflineMin" min="15" max="1440" value="45" />
+                </div>
+                <div class="admin-input-group">
+                  <label for="alertBatteryMv">Low Battery (mV)</label>
+                  <input type="number" id="alertBatteryMv" min="2800" max="4150" value="3450" />
+                </div>
+                <div class="admin-input-group">
+                  <label for="alertAirtimePct">High Airtime (%)</label>
+                  <input type="number" id="alertAirtimePct" min="10" max="100" value="75" />
+                </div>
+                <div class="admin-input-group">
+                  <label for="alertSensorBattPct">Sensor Low Battery (%)</label>
+                  <input type="number" id="alertSensorBattPct" min="0" max="100" value="15" />
+                </div>
+                <div class="admin-input-group">
+                  <label for="alertTempMin">Sensor Temp Min (°C, optional)</label>
+                  <input type="number" step="0.5" id="alertTempMin" placeholder="e.g. 15" />
+                </div>
+                <div class="admin-input-group">
+                  <label for="alertTempMax">Sensor Temp Max (°C, optional)</label>
+                  <input type="number" step="0.5" id="alertTempMax" placeholder="e.g. 35" />
+                </div>
+                <div class="admin-input-group">
+                  <label for="alertCooldownMin">Alert Cooldown (min)</label>
+                  <input type="number" id="alertCooldownMin" min="5" max="1440" value="60" />
+                </div>
+              </div>
+              <div style="display:flex; gap:1.2rem; flex-wrap:wrap; margin-top:0.75rem; font-size:0.82rem;">
+                <label style="display:flex; align-items:center; gap:0.4rem; cursor:pointer;"><input type="checkbox" id="alertOutageCheck" checked /> Network Outage Alerts</label>
+                <label style="display:flex; align-items:center; gap:0.4rem; cursor:pointer;"><input type="checkbox" id="alertCaptiveCheck" checked /> Captive Portal Alerts</label>
+              </div>
+              <div id="alertSaveStatus" style="display:none; margin-top:0.65rem; padding:0.5rem 0.75rem; border-radius:0.35rem; font-size:0.8rem;"></div>
+              <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:0.85rem; flex-wrap:wrap;">
+                <button type="button" class="admin-btn secondary" onclick="testAlertWebhook()">🧪 Send Test Alert</button>
+                <button type="button" class="admin-btn primary" onclick="saveAlertSettings()">Save Alert Settings</button>
+              </div>
+            </div>
+            <div class="db-table-card">
+              <div style="padding:0.7rem 1rem; border-bottom:1px solid var(--card-border); display:flex; justify-content:space-between; align-items:center;">
+                <h4 style="margin:0; font-size:0.9rem;">Recent Alert State</h4>
+                <button type="button" class="admin-btn secondary" style="padding:0.25rem 0.6rem; font-size:0.74rem;" onclick="loadAlertsTab()">↻ Refresh</button>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="admin-table">
+                  <thead><tr><th>Station</th><th>Rule</th><th>Status</th><th>Last Triggered</th><th>Message</th></tr></thead>
+                  <tbody id="adminAlertsTableBody"><tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:1rem;">No alert events recorded yet.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -2449,14 +2573,49 @@ export function renderDashboardHtml(): string {
             <span style="font-size: 0.72rem; color: var(--text-muted);">Max 5 networks</span>
           </div>
 
-          <div style="border-top: 1px solid var(--card-border); padding-top: 0.65rem; margin-top: 0.25rem;">
-            <label for="editStationPowerModeSelect" style="font-weight: 600; font-size: 0.82rem; display: block; margin-bottom: 0.3rem;">⚡ Power Mode</label>
-            <select id="editStationPowerModeSelect" style="width: 100%; padding: 0.45rem 0.6rem; border-radius: 0.35rem; border: 1px solid var(--card-border); background: var(--bg); color: var(--text); font-size: 0.82rem;">
-              <option value="0">Auto (Battery ADC &le; 4.2V &rarr; 10m Light Sleep, USB &rarr; 2m Always-On)</option>
-              <option value="1">Mode 0: Ultra-Low Power (Deep Sleep, 30-min cycle)</option>
-              <option value="2">Mode 1: Balanced Battery (Light Sleep, 10-min cycle)</option>
-              <option value="3">Mode 2: Always-On USB/AC (2-min subcycles, no sleep)</option>
-            </select>
+          <div style="border-top: 1px solid var(--card-border); padding-top: 0.65rem; margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.6rem;">
+            <div>
+              <label for="editStationPowerModeSelect" style="font-weight: 600; font-size: 0.82rem; display: block; margin-bottom: 0.3rem;">⚡ Power Mode</label>
+              <select id="editStationPowerModeSelect" style="width: 100%; padding: 0.45rem 0.6rem; border-radius: 0.35rem; border: 1px solid var(--card-border); background: var(--bg); color: var(--text); font-size: 0.82rem;">
+                <option value="0">Auto (Battery ADC &le; 4.2V &rarr; 10m Light Sleep, USB &rarr; 2m Always-On)</option>
+                <option value="1">Mode 0: Ultra-Low Power (Deep Sleep, 30-min cycle)</option>
+                <option value="2">Mode 1: Balanced Battery (Light Sleep, 10-min cycle)</option>
+                <option value="3">Mode 2: Always-On USB/AC (2-min subcycles, no sleep)</option>
+              </select>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.55rem;">
+              <div class="admin-input-group">
+                <label for="editStationCountrySelect">Regulatory Region</label>
+                <select id="editStationCountrySelect">
+                  <option value="VN">VN (Ch 1–13)</option>
+                  <option value="DE">DE / EU (Ch 1–13)</option>
+                  <option value="GB">GB (Ch 1–13)</option>
+                  <option value="FR">FR (Ch 1–13)</option>
+                  <option value="US">US (Ch 1–11)</option>
+                  <option value="CA">CA (Ch 1–11)</option>
+                  <option value="JP">JP (Ch 1–14)</option>
+                  <option value="AU">AU (Ch 1–13)</option>
+                  <option value="SG">SG (Ch 1–13)</option>
+                </select>
+              </div>
+              <div class="admin-input-group">
+                <label for="editStationDwell2g">2.4G Dwell ms (0=Auto)</label>
+                <input type="number" id="editStationDwell2g" min="0" max="5000" value="0" />
+              </div>
+              <div class="admin-input-group">
+                <label for="editStationDwell5g">5G Dwell ms (0=Auto)</label>
+                <input type="number" id="editStationDwell5g" min="0" max="3000" value="0" />
+              </div>
+            </div>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.8rem;">
+              <label style="display:flex; align-items:center; gap:0.35rem; cursor:pointer;"><input type="checkbox" id="editStationKeepAliveCheck" /> Power Bank Keep-Alive</label>
+              <label style="display:flex; align-items:center; gap:0.35rem; cursor:pointer;"><input type="checkbox" id="editStationLightSleepCheck" checked /> Light Sleep (Battery)</label>
+              <label style="display:flex; align-items:center; gap:0.35rem; cursor:pointer;"><input type="checkbox" id="editStationBackupCheck" /> Backup Hotspot Failover</label>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem;">
+              <input type="text" id="editStationBackupSsid" maxlength="32" placeholder="Backup Hotspot SSID" style="padding: 0.4rem 0.55rem; font-size: 0.8rem; border: 1px solid var(--card-border); border-radius: 0.35rem; background: var(--bg); color: var(--text-main);" />
+              <input type="password" id="editStationBackupPass" maxlength="64" placeholder="Backup Password" style="padding: 0.4rem 0.55rem; font-size: 0.8rem; border: 1px solid var(--card-border); border-radius: 0.35rem; background: var(--bg); color: var(--text-main);" />
+            </div>
           </div>
         </div>
 
@@ -2606,6 +2765,26 @@ export function renderDashboardHtml(): string {
     </div>
   </div>
 
+  <!-- Fleet Overview Modal -->
+  <div id="fleetModal" class="modal-backdrop" onclick="if(event.target && event.target.id==='fleetModal') closeFleetModal()">
+    <div class="modal-window large" onclick="event.stopPropagation()" style="max-width: 1080px;">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span>🏠 Fleet Overview</span>
+          <span id="fleetStableBadge" class="brand-tag">v1.4.0</span>
+        </div>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          <button type="button" class="admin-btn secondary" onclick="loadFleetOverview()">↻ Refresh</button>
+          <button class="modal-close-btn" onclick="closeFleetModal()" title="Close dialog">✕</button>
+        </div>
+      </div>
+      <div class="modal-body" style="padding: 1.25rem;">
+        <div id="fleetOverviewSummary" style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.85rem;">Loading fleet status...</div>
+        <div id="fleetOverviewGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:0.9rem;"></div>
+      </div>
+    </div>
+  </div>
+
   <footer>
     <span>Host: <strong id="hostIndicator">Cloudflare Worker</strong></span>
     <span>|</span>
@@ -2619,7 +2798,7 @@ export function renderDashboardHtml(): string {
     <span>|</span>
     <a href="javascript:void(0)" onclick="openSettingsModal()" style="font-weight: 600; color: var(--primary);">⚙️ Settings</a>
     <span>|</span>
-    <a href="https://github.com/flynn0/T18" target="_blank">Repository (flynn0/T18 v1.3.3)</a>
+    <a href="https://github.com/flynn0/T18" target="_blank">Repository (flynn0/T18 v1.4.0)</a>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -3611,7 +3790,7 @@ export function renderDashboardHtml(): string {
 
       const wrapper = document.querySelector(".install-button-wrapper");
       if (wrapper) {
-        const fullManifestPath = basePath + manifestFile + "?v=1.3.3";
+        const fullManifestPath = basePath + manifestFile + "?v=1.4.0";
         wrapper.innerHTML = '<esp-web-install-button id="espWebInstallBtn" manifest="' + fullManifestPath + '">' +
           '<button slot="activate" id="espActivateBtn" class="flash-btn primary" style="font-size:1.05rem;padding:0.85rem 1.75rem;border-radius:0.5rem;box-shadow:0 4px 14px rgba(56,189,248,0.3);display:inline-flex;align-items:center;gap:0.5rem;cursor:pointer;">' +
             buttonHtml +
@@ -3623,7 +3802,7 @@ export function renderDashboardHtml(): string {
       const setLink = function(id, file) {
         const el = document.getElementById(id);
         if (el) {
-          el.href = basePath + "firmware/" + file + "?v=1.3.3";
+          el.href = basePath + "firmware/" + file + "?v=1.4.0";
           el.setAttribute("download", file);
           el.innerText = "⬇️ " + file;
         }
@@ -3831,16 +4010,224 @@ export function renderDashboardHtml(): string {
 
     function switchAdminTab(tab) {
       currentAdminTab = tab;
-      const tabs = ["stations", "heatmap", "db", "cleanup", "outliers"];
+      const tabs = ["stations", "heatmap", "db", "cleanup", "outliers", "alerts"];
       tabs.forEach(function(t) {
         const cap = t.charAt(0).toUpperCase() + t.slice(1);
         const el = document.getElementById("adminTab" + cap);
         const btn = document.getElementById("tabBtnAdmin" + cap);
-        if (el) el.style.display = (t === tab) ? ((t === "heatmap" || t === "db" || t === "cleanup" || t === "outliers") ? "flex" : "block") : "none";
+        if (el) el.style.display = (t === tab) ? ((t === "heatmap" || t === "db" || t === "cleanup" || t === "outliers" || t === "alerts") ? "flex" : "block") : "none";
         if (btn) btn.classList.toggle("active", t === tab);
       });
       if (tab === "outliers") {
         scanDatabaseOutliers();
+      } else if (tab === "alerts") {
+        loadAlertsTab();
+      }
+    }
+
+    async function loadAlertsTab() {
+      const token = getAdminToken();
+      if (!token) return;
+      try {
+        const [cfgRes, histRes] = await Promise.all([
+          fetch(API_BASE + "/api/admin/alerts/config", { headers: getAdminAuthHeaders() }),
+          fetch(API_BASE + "/api/admin/alerts/history", { headers: getAdminAuthHeaders() })
+        ]);
+        const cfgJson = await cfgRes.json();
+        if (cfgRes.ok && cfgJson.config) {
+          const c = cfgJson.config;
+          document.getElementById("alertEnabledCheck").checked = !!c.enabled;
+          document.getElementById("alertWebhookType").value = c.webhook_type || "discord";
+          document.getElementById("alertWebhookUrl").value = "";
+          const maskedEl = document.getElementById("alertWebhookMasked");
+          if (maskedEl) {
+            maskedEl.innerText = c.webhook_url_masked
+              ? ("Saved: " + c.webhook_url_masked)
+              : (c.has_telegram_secret ? "Using TELEGRAM_BOT_TOKEN secret" : (c.has_webhook_url ? "Using ALERT_WEBHOOK_URL secret" : "No webhook URL configured yet"));
+          }
+          document.getElementById("alertTelegramChatId").value = c.telegram_chat_id || "";
+          document.getElementById("alertOfflineMin").value = c.offline_minutes ?? 45;
+          document.getElementById("alertBatteryMv").value = c.battery_low_mv ?? 3450;
+          document.getElementById("alertAirtimePct").value = c.airtime_high_pct ?? 75;
+          document.getElementById("alertSensorBattPct").value = c.sensor_batt_low_pct ?? 15;
+          document.getElementById("alertTempMin").value = c.sensor_temp_min ?? "";
+          document.getElementById("alertTempMax").value = c.sensor_temp_max ?? "";
+          document.getElementById("alertCooldownMin").value = c.cooldown_minutes ?? 60;
+          document.getElementById("alertOutageCheck").checked = c.alert_outage !== false;
+          document.getElementById("alertCaptiveCheck").checked = c.alert_captive_portal !== false;
+        }
+        const histJson = await histRes.json();
+        const tbody = document.getElementById("adminAlertsTableBody");
+        if (tbody) {
+          const rows = (histJson && Array.isArray(histJson.alerts)) ? histJson.alerts : [];
+          if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:1rem;">No alert events recorded yet.</td></tr>';
+          } else {
+            tbody.innerHTML = rows.map(function(a) {
+              const color = a.status === "open" ? "#ef4444" : "#10b981";
+              return '<tr>' +
+                '<td><strong>' + escapeHtml(a.station_id || "") + '</strong></td>' +
+                '<td><code>' + escapeHtml(a.rule_type || "") + '</code></td>' +
+                '<td><span style="color:' + color + '; font-weight:700; text-transform:uppercase; font-size:0.74rem;">' + escapeHtml(a.status || "") + '</span></td>' +
+                '<td style="font-size:0.76rem; color:var(--text-muted);">' + (a.last_triggered ? new Date(a.last_triggered * 1000).toLocaleString() : "—") + '</td>' +
+                '<td style="font-size:0.78rem;">' + escapeHtml(a.last_message || "") + '</td>' +
+              '</tr>';
+            }).join("");
+          }
+        }
+      } catch (e) {
+        console.error("Failed to load alerts config:", e);
+      }
+    }
+
+    function showAlertStatus(msg, ok) {
+      const box = document.getElementById("alertSaveStatus");
+      if (!box) return;
+      box.style.display = "block";
+      box.style.background = ok ? "rgba(16,185,129,0.14)" : "rgba(239,68,68,0.14)";
+      box.style.border = "1px solid " + (ok ? "#10b981" : "#ef4444");
+      box.style.color = ok ? "#10b981" : "#ef4444";
+      box.innerText = msg;
+    }
+
+    async function saveAlertSettings() {
+      const payload = {
+        enabled: document.getElementById("alertEnabledCheck").checked,
+        webhook_type: document.getElementById("alertWebhookType").value,
+        webhook_url: document.getElementById("alertWebhookUrl").value.trim(),
+        telegram_chat_id: document.getElementById("alertTelegramChatId").value.trim(),
+        offline_minutes: parseInt(document.getElementById("alertOfflineMin").value, 10) || 45,
+        battery_low_mv: parseInt(document.getElementById("alertBatteryMv").value, 10) || 3450,
+        airtime_high_pct: parseFloat(document.getElementById("alertAirtimePct").value) || 75,
+        sensor_batt_low_pct: parseInt(document.getElementById("alertSensorBattPct").value, 10) || 15,
+        sensor_temp_min: document.getElementById("alertTempMin").value.trim(),
+        sensor_temp_max: document.getElementById("alertTempMax").value.trim(),
+        cooldown_minutes: parseInt(document.getElementById("alertCooldownMin").value, 10) || 60,
+        alert_outage: document.getElementById("alertOutageCheck").checked,
+        alert_captive_portal: document.getElementById("alertCaptiveCheck").checked
+      };
+      try {
+        const res = await fetch(API_BASE + "/api/admin/alerts/config", {
+          method: "POST",
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showAlertStatus("Alert settings saved.", true);
+          loadAlertsTab();
+        } else {
+          showAlertStatus(data.error || "Failed to save alert settings.", false);
+        }
+      } catch (e) {
+        showAlertStatus("Network error saving alert settings.", false);
+      }
+    }
+
+    async function testAlertWebhook() {
+      try {
+        const res = await fetch(API_BASE + "/api/admin/alerts/test", {
+          method: "POST",
+          headers: getAdminAuthHeaders()
+        });
+        const data = await res.json();
+        showAlertStatus(res.ok && data.success ? (data.message || "Test alert sent!") : (data.error || "Test failed."), res.ok && data.success);
+      } catch (e) {
+        showAlertStatus("Network error sending test alert.", false);
+      }
+    }
+
+    function onFleetCardClick(el) {
+      const sid = el && el.getAttribute ? el.getAttribute("data-sid") : "";
+      if (!sid) return;
+      closeFleetModal();
+      switchStation(sid);
+      const sel = document.getElementById("stationSelect");
+      if (sel) sel.value = sid;
+    }
+
+    function openFleetModal() {
+      const m = document.getElementById("fleetModal");
+      if (!m) return;
+      m.classList.add("active");
+      document.body.style.overflow = "hidden";
+      loadFleetOverview();
+    }
+
+    function closeFleetModal() {
+      const m = document.getElementById("fleetModal");
+      if (!m) return;
+      m.classList.remove("active");
+      document.body.style.overflow = "";
+    }
+
+    async function loadFleetOverview() {
+      const grid = document.getElementById("fleetOverviewGrid");
+      const summary = document.getElementById("fleetOverviewSummary");
+      const badge = document.getElementById("fleetStableBadge");
+      if (!grid) return;
+      grid.innerHTML = '<div style="color:var(--text-muted); font-size:0.85rem;">Loading fleet metrics...</div>';
+      try {
+        const res = await fetch(API_BASE + "/api/fleet", { cache: "no-cache" });
+        const data = await res.json();
+        const stations = Array.isArray(data.stations) ? data.stations : [];
+        if (badge && data.stable_version) badge.innerText = "Target v" + data.stable_version;
+        const onlineCount = stations.filter(function(s) { return s.online; }).length;
+        const outdatedCount = stations.filter(function(s) { return s.fw_outdated; }).length;
+        if (summary) {
+          summary.innerText = onlineCount + " / " + stations.length + " stations online" +
+            (outdatedCount > 0 ? (" · " + outdatedCount + " firmware update(s) available") : " · All reporting nodes up to date");
+        }
+        if (stations.length === 0) {
+          grid.innerHTML = '<div style="color:var(--text-muted); font-size:0.85rem;">No active stations registered.</div>';
+          return;
+        }
+        grid.innerHTML = stations.map(function(st) {
+          const statusColor = st.online ? "#10b981" : "#ef4444";
+          const batPct = (st.battery_mv && st.battery_mv >= 2500 && st.battery_mv <= 4350)
+            ? Math.min(100, Math.max(0, Math.round(((st.battery_mv - 3300) / 900) * 100)))
+            : null;
+          const fwColor = st.fw_outdated ? "#f59e0b" : "var(--text-muted)";
+          const fwText = st.firmware_version ? ("v" + st.firmware_version + (st.fw_outdated ? " ↑" : "")) : "—";
+          const air2 = st.peak_airtime_2g !== null && st.peak_airtime_2g !== undefined ? (st.peak_airtime_2g + "%") : "—";
+          const air5 = st.peak_airtime_5g !== null && st.peak_airtime_5g !== undefined ? (st.peak_airtime_5g + "%") : null;
+          const sensText = (st.latest_temp_c !== null && st.latest_temp_c !== undefined)
+            ? (Number(st.latest_temp_c).toFixed(1) + "°C" + (st.latest_humidity !== null && st.latest_humidity !== undefined ? (" / " + Number(st.latest_humidity).toFixed(0) + "%") : ""))
+            : null;
+          const healthTag = st.spool_pending > 0
+            ? ('<span style="color:#f59e0b; font-size:0.7rem;">📦 ' + st.spool_pending + ' queued</span>')
+            : (st.reset_reason === "PANIC" || st.reset_reason === "BROWNOUT" || st.reset_reason === "WDT"
+              ? ('<span style="color:#ef4444; font-size:0.7rem;">⚠ ' + escapeHtml(st.reset_reason) + '</span>')
+              : "");
+          return '<div class="metric-box" style="text-align:left; padding:0.9rem 1rem; cursor:pointer; border-left:3px solid ' + statusColor + ';" data-sid="' + escapeHtml(st.station_id) + '" onclick="onFleetCardClick(this)">' +
+            '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">' +
+              '<div>' +
+                '<div style="font-weight:700; font-size:0.95rem; display:flex; align-items:center; gap:0.4rem;">' +
+                  '<span style="width:8px; height:8px; border-radius:50%; background:' + statusColor + '; display:inline-block;"></span>' +
+                  escapeHtml(st.station_id) +
+                '</div>' +
+                '<div style="font-size:0.74rem; color:var(--text-muted);">' + escapeHtml(st.description || "No description") + '</div>' +
+              '</div>' +
+              '<span style="font-size:0.7rem; font-family:monospace; color:' + fwColor + '; font-weight:600;">' + escapeHtml(fwText) + '</span>' +
+            '</div>' +
+            '<div style="display:grid; grid-template-columns:1fr 1fr; gap:0.35rem 0.6rem; margin-top:0.65rem; font-size:0.76rem;">' +
+              '<div><span style="color:var(--text-muted);">HW:</span> ' + escapeHtml(formatBoardTypeBadge(st.board_type || "ESP32")) + '</div>' +
+              '<div><span style="color:var(--text-muted);">Seen:</span> ' + (st.last_seen ? formatLastSeen(st.last_seen) : "Never") + '</div>' +
+              '<div><span style="color:var(--text-muted);">Nets:</span> ' + st.healthy_networks + '/' + st.network_count + ' ok' + (st.captive_portal ? ' ⚠️' : '') + '</div>' +
+              '<div><span style="color:var(--text-muted);">Worst:</span> ' + (st.worst_latency_ms !== null && st.worst_latency_ms !== undefined ? (st.worst_latency_ms + ' ms') : '—') + '</div>' +
+              '<div><span style="color:var(--text-muted);">Peak RF:</span> 2.4G ' + air2 + (air5 !== null ? (' · 5G ' + air5) : '') + '</div>' +
+              '<div><span style="color:var(--text-muted);">Battery:</span> ' + (batPct !== null ? (batPct + '% (' + (st.battery_mv / 1000).toFixed(2) + 'V)') : 'USB/AC') + '</div>' +
+            '</div>' +
+            (sensText || healthTag || st.free_heap ? (
+              '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.35rem; margin-top:0.55rem; padding-top:0.45rem; border-top:1px solid var(--card-border); font-size:0.73rem;">' +
+                '<span style="color:#38bdf8;">' + (sensText ? ('🌡️ ' + sensText) : '') + '</span>' +
+                '<span>' + healthTag + (st.max_alloc_heap ? (' <span style="color:var(--text-muted);">heap ' + Math.round(st.max_alloc_heap / 1024) + 'KB</span>') : '') + '</span>' +
+              '</div>'
+            ) : '') +
+          '</div>';
+        }).join("");
+      } catch (err) {
+        grid.innerHTML = '<div style="color:#ef4444; font-size:0.85rem;">Failed to load fleet overview.</div>';
       }
     }
 
@@ -4213,6 +4600,22 @@ export function renderDashboardHtml(): string {
         if (res.ok && cfg.success) {
           const pmSel = document.getElementById("editStationPowerModeSelect");
           if (pmSel) pmSel.value = String(typeof cfg.power_mode === "number" ? cfg.power_mode : 0);
+          const ccSel = document.getElementById("editStationCountrySelect");
+          if (ccSel) ccSel.value = cfg.country_code || "VN";
+          const dw2 = document.getElementById("editStationDwell2g");
+          if (dw2) dw2.value = String(typeof cfg.dwell_ms_2g === "number" ? cfg.dwell_ms_2g : 0);
+          const dw5 = document.getElementById("editStationDwell5g");
+          if (dw5) dw5.value = String(typeof cfg.dwell_ms_5g === "number" ? cfg.dwell_ms_5g : 0);
+          const ka = document.getElementById("editStationKeepAliveCheck");
+          if (ka) ka.checked = !!cfg.powerbank_keepalive;
+          const ls = document.getElementById("editStationLightSleepCheck");
+          if (ls) ls.checked = cfg.light_sleep_enabled !== false;
+          const bk = document.getElementById("editStationBackupCheck");
+          if (bk) bk.checked = !!cfg.backup_enabled;
+          const bs = document.getElementById("editStationBackupSsid");
+          if (bs) bs.value = cfg.backup_ssid || "";
+          const bp = document.getElementById("editStationBackupPass");
+          if (bp) bp.value = cfg.backup_pass || "";
           editStationNetworks = Array.isArray(cfg.networks)
             ? cfg.networks.map(function(n) { return { ssid: n.ssid || "", password: n.password || "", _showPass: false }; })
             : [];
@@ -4281,6 +4684,14 @@ export function renderDashboardHtml(): string {
       };
       if (pmSel && editStationConfigLoaded) {
         payload.power_mode = parseInt(pmSel.value, 10) || 0;
+        payload.country_code = (document.getElementById("editStationCountrySelect")?.value || "VN").toUpperCase();
+        payload.dwell_ms_2g = parseInt(document.getElementById("editStationDwell2g")?.value, 10) || 0;
+        payload.dwell_ms_5g = parseInt(document.getElementById("editStationDwell5g")?.value, 10) || 0;
+        payload.powerbank_keepalive = !!document.getElementById("editStationKeepAliveCheck")?.checked;
+        payload.light_sleep_enabled = document.getElementById("editStationLightSleepCheck")?.checked !== false;
+        payload.backup_enabled = !!document.getElementById("editStationBackupCheck")?.checked;
+        payload.backup_ssid = (document.getElementById("editStationBackupSsid")?.value || "").trim();
+        payload.backup_pass = document.getElementById("editStationBackupPass")?.value || "";
       }
 
       if (editStationConfigLoaded && editStationNetworks.length > 0) {
@@ -5192,7 +5603,13 @@ export function renderDashboardHtml(): string {
 
     function exportData(fmt) {
       if (!currentStationId) return;
-      window.open(API_BASE + "/api/export?station_id=" + encodeURIComponent(currentStationId) + "&format=" + fmt);
+      const dsEl = document.getElementById("exportDatasetSelect");
+      const dataset = dsEl ? dsEl.value : "measurements";
+      window.open(
+        API_BASE + "/api/export?station_id=" + encodeURIComponent(currentStationId) +
+        "&dataset=" + encodeURIComponent(dataset) +
+        "&format=" + encodeURIComponent(fmt)
+      );
     }
 
     function renderReliabilityBarHtml(netSsid, history) {
@@ -5356,6 +5773,34 @@ export function renderDashboardHtml(): string {
         }
         document.getElementById("stDesc").innerText = st.description || "No description configured";
 
+        // v1.4.0 Device Health Diagnostics Strip
+        const healthRow = document.getElementById("stHealthRow");
+        if (healthRow) {
+          const pills = [];
+          if (st.reset_reason) {
+            const badReset = (st.reset_reason === "PANIC" || st.reset_reason === "BROWNOUT" || st.reset_reason === "WDT" || st.reset_reason === "TASK_WDT" || st.reset_reason === "INT_WDT");
+            const col = badReset ? "#ef4444" : "#94a3b8";
+            pills.push('<span class="pill" style="font-size:0.7rem; padding:2px 7px; color:' + col + '; border:1px solid ' + col + '44;" title="Last ESP32 reset reason">Reset: ' + escapeHtml(st.reset_reason) + (st.boot_count ? (' (#' + st.boot_count + ')') : '') + '</span>');
+          }
+          if (st.free_heap || st.max_alloc_heap) {
+            const lowHeap = st.max_alloc_heap && st.max_alloc_heap < 32768;
+            const hCol = lowHeap ? "#f59e0b" : "#94a3b8";
+            pills.push('<span class="pill" style="font-size:0.7rem; padding:2px 7px; color:' + hCol + '; border:1px solid ' + hCol + '44;" title="Heap free / largest contiguous block">Heap: ' + (st.free_heap ? Math.round(st.free_heap / 1024) + 'KB' : '—') + (st.max_alloc_heap ? (' / ' + Math.round(st.max_alloc_heap / 1024) + 'KB max') : '') + '</span>');
+          }
+          if (st.country_code) {
+            pills.push('<span class="pill" style="font-size:0.7rem; padding:2px 7px; color:#38bdf8; border:1px solid rgba(56,189,248,0.3);">Region: ' + escapeHtml(st.country_code) + '</span>');
+          }
+          if (st.spool_pending && st.spool_pending > 0) {
+            pills.push('<span class="pill" style="font-size:0.7rem; padding:2px 7px; color:#f59e0b; border:1px solid rgba(245,158,11,0.4);">📦 Spool Backlog: ' + st.spool_pending + '</span>');
+          }
+          if (pills.length > 0) {
+            healthRow.innerHTML = pills.join("");
+            healthRow.style.display = "flex";
+          } else {
+            healthRow.style.display = "none";
+          }
+        }
+
         const badge = document.getElementById("stStatusBadge");
         const statusText = document.getElementById("stStatusText");
         const nowSec = Math.floor(Date.now() / 1000);
@@ -5515,6 +5960,7 @@ export function renderDashboardHtml(): string {
 
         renderAllTrendCharts();
         renderChannelUtilizationSection();
+        renderChannelRecommendations();
         updateBatteryUi(data);
         updateBluetoothUi(data);
         renderBleSensorsSection(data);
@@ -6035,12 +6481,74 @@ export function renderDashboardHtml(): string {
         mainChartInstance.destroy();
       }
 
+      // Detect BSSID / channel roaming events for the selected network filter
+      const roamingEvents = [];
+      const lastBySsid = {};
+      sortedBuckets.forEach(function(bKey, idx) {
+        const pts = bucketMap.get(bKey) || [];
+        const relevant = (selectedNetworkFilter === "combined")
+          ? pts
+          : pts.filter(function(p) { return p.ssid === selectedNetworkFilter; });
+        relevant.forEach(function(p) {
+          if (!p.ssid || (!p.bssid && !p.channel)) return;
+          const prev = lastBySsid[p.ssid];
+          if (prev && ((p.bssid && prev.bssid && p.bssid !== prev.bssid) || (p.channel && prev.channel && p.channel !== prev.channel))) {
+            roamingEvents.push({
+              idx: idx,
+              ssid: p.ssid,
+              from: (prev.bssid || "?") + " (Ch " + (prev.channel || "?") + ")",
+              to: (p.bssid || "?") + " (Ch " + (p.channel || "?") + ")",
+              label: labels[idx]
+            });
+          }
+          lastBySsid[p.ssid] = { bssid: p.bssid, channel: p.channel };
+        });
+      });
+
+      const roamStrip = document.getElementById("roamingEventsStrip");
+      if (roamStrip) {
+        if (roamingEvents.length > 0) {
+          roamStrip.style.display = "flex";
+          const shown = roamingEvents.slice(-4).map(function(ev) {
+            return '<span class="pill" style="font-size:0.71rem; padding:2px 7px; border:1px solid rgba(167,139,250,0.35); color:#c4b5fd;" title="' + escapeHtml(ev.ssid + ": " + ev.from + " -> " + ev.to) + '">' + escapeHtml(ev.label + " · " + ev.ssid + " → Ch " + ev.to.split("Ch ")[1].replace(")", "")) + '</span>';
+          }).join("");
+          roamStrip.innerHTML = '<strong style="color:#c4b5fd;">🔀 ' + roamingEvents.length + ' BSSID/Ch switch' + (roamingEvents.length > 1 ? 'es' : '') + ':</strong> ' + shown;
+        } else {
+          roamStrip.style.display = "none";
+        }
+      }
+
+      const roamPlugin = {
+        id: "roamingMarkers",
+        afterDatasetsDraw: function(chart) {
+          if (roamingEvents.length === 0) return;
+          const xScale = chart.scales.x;
+          const yScale = chart.scales.y;
+          const c = chart.ctx;
+          c.save();
+          c.setLineDash([3, 3]);
+          c.strokeStyle = "rgba(192, 132, 252, 0.55)";
+          c.lineWidth = 1;
+          roamingEvents.forEach(function(ev) {
+            const x = xScale.getPixelForValue(ev.idx);
+            if (x >= xScale.left && x <= xScale.right) {
+              c.beginPath();
+              c.moveTo(x, yScale.top);
+              c.lineTo(x, yScale.bottom);
+              c.stroke();
+            }
+          });
+          c.restore();
+        }
+      };
+
       const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--chart-grid').trim() || 'rgba(255, 255, 255, 0.05)';
       const textColor = getComputedStyle(document.documentElement).getPropertyValue('--chart-text').trim() || '#9ca3af';
 
       mainChartInstance = new Chart(ctx, {
         type: 'line',
         data: { labels: labels, datasets: datasets },
+        plugins: [roamPlugin],
         options: {
           responsive: true,
           maintainAspectRatio: false,
@@ -6346,6 +6854,28 @@ export function renderDashboardHtml(): string {
     }
 
     let currentHeatmapPalette = localStorage.getItem("wifi_heatmap_palette") || localStorage.getItem("t18_heatmap_palette") || "spectrum";
+    let currentHeatmapFloorOffset = localStorage.getItem("wifi_heatmap_floor_offset") === "true";
+
+    function syncHeatmapFloorButtons() {
+      const ids = [
+        ["btnHeatmapFloorAbs", false],
+        ["btnHeatmapFloorAuto", true],
+        ["btnWeeklyFloorAbs", false],
+        ["btnWeeklyFloorAuto", true]
+      ];
+      ids.forEach(function(pair) {
+        const el = document.getElementById(pair[0]);
+        if (el) el.className = (currentHeatmapFloorOffset === pair[1]) ? "timeframe-btn active" : "timeframe-btn";
+      });
+    }
+
+    function setHeatmapFloorOffset(enabled) {
+      currentHeatmapFloorOffset = !!enabled;
+      localStorage.setItem("wifi_heatmap_floor_offset", currentHeatmapFloorOffset ? "true" : "false");
+      syncHeatmapFloorButtons();
+      renderChannelHeatmap();
+      renderWeeklyHeatmaps();
+    }
 
     const HEATMAP_PALETTES = {
       spectrum: {
@@ -6377,7 +6907,7 @@ export function renderDashboardHtml(): string {
       renderWeeklyHeatmaps();
     }
 
-    function updateHeatmapLegends(palName, maxTarget, actualPeak) {
+    function updateHeatmapLegends(palName, maxTarget, actualPeak, actualMin, airtimeRange) {
       const pal = HEATMAP_PALETTES[palName || currentHeatmapPalette] || HEATMAP_PALETTES.spectrum;
       const airSwatches = document.querySelectorAll(".airtime-legend-swatch");
       airSwatches.forEach(function(sw, idx) {
@@ -6388,34 +6918,75 @@ export function renderDashboardHtml(): string {
         if (pal.ble[idx]) sw.style.backgroundColor = pal.ble[idx];
       });
 
-      const max = Math.max(10, maxTarget || 25);
-      const t1 = Math.max(1, Math.round(max * 0.15));
-      const t2 = Math.max(t1 + 1, Math.round(max * 0.35));
-      const t3 = Math.max(t2 + 1, Math.round(max * 0.60));
-      const t4 = Math.max(t3 + 1, Math.round(max * 0.85));
-
-      if (bleSwatches.length >= 6) {
-        bleSwatches[0].title = "0 devices (Quiet)";
-        bleSwatches[1].title = "1 – " + t1 + " devices";
-        bleSwatches[2].title = (t1 + 1) + " – " + t2 + " devices";
-        bleSwatches[3].title = (t2 + 1) + " – " + t3 + " devices";
-        bleSwatches[4].title = (t3 + 1) + " – " + t4 + " devices";
-        bleSwatches[5].title = "≥ " + (t4 + 1) + " devices (Peak: " + (actualPeak !== undefined ? actualPeak : max) + ")";
+      const airLowEl = document.getElementById("airtimeLegendLowText");
+      const airMidEl = document.getElementById("airtimeLegendMidText");
+      const airHighEl = document.getElementById("airtimeLegendHighText");
+      if (currentHeatmapFloorOffset && airtimeRange && airtimeRange.hasData) {
+        const aMin = airtimeRange.min;
+        const aMax = airtimeRange.max;
+        const aMid = aMin + (aMax - aMin) * 0.5;
+        if (airLowEl) airLowEl.innerText = aMin.toFixed(1) + "%";
+        if (airMidEl) airMidEl.innerText = aMid.toFixed(1) + "%";
+        if (airHighEl) airHighEl.innerText = aMax.toFixed(1) + "% Peak";
+      } else {
+        if (airLowEl) airLowEl.innerHTML = "&le;2%";
+        if (airMidEl) airMidEl.innerText = "5–30%";
+        if (airHighEl) airHighEl.innerHTML = "&gt;70% Spike";
       }
 
+      const bleLowEl = document.getElementById("bleLegendLowText");
       const bleMaxText = document.getElementById("bleLegendMaxText");
-      if (bleMaxText) {
-        if (actualPeak !== undefined && actualPeak > 0) {
-          bleMaxText.innerText = "Peak " + actualPeak + " (Scale " + max + ")";
-        } else {
-          bleMaxText.innerText = "Scale " + max + " Dev";
+
+      if (currentHeatmapFloorOffset && actualMin !== undefined && actualPeak !== undefined) {
+        const span = Math.max(0, actualPeak - actualMin);
+        if (bleSwatches.length >= 6) {
+          if (span === 0) {
+            for (let s = 0; s < 6; s++) bleSwatches[s].title = actualMin + " devices (constant floor)";
+          } else {
+            bleSwatches[0].title = actualMin + " devices (floor)";
+            bleSwatches[1].title = actualMin + " – " + Math.round(actualMin + span * 0.2) + " devices";
+            bleSwatches[2].title = Math.round(actualMin + span * 0.2) + " – " + Math.round(actualMin + span * 0.4) + " devices";
+            bleSwatches[3].title = Math.round(actualMin + span * 0.4) + " – " + Math.round(actualMin + span * 0.6) + " devices";
+            bleSwatches[4].title = Math.round(actualMin + span * 0.6) + " – " + Math.round(actualMin + span * 0.8) + " devices";
+            bleSwatches[5].title = "≥ " + Math.round(actualMin + span * 0.8) + " devices (Peak: " + actualPeak + ")";
+          }
+        }
+        if (bleLowEl) bleLowEl.innerText = String(actualMin);
+        if (bleMaxText) bleMaxText.innerText = "Floor " + actualMin + " – Peak " + actualPeak;
+      } else {
+        const max = Math.max(10, maxTarget || 25);
+        const t1 = Math.max(1, Math.round(max * 0.15));
+        const t2 = Math.max(t1 + 1, Math.round(max * 0.35));
+        const t3 = Math.max(t2 + 1, Math.round(max * 0.60));
+        const t4 = Math.max(t3 + 1, Math.round(max * 0.85));
+
+        if (bleSwatches.length >= 6) {
+          bleSwatches[0].title = "0 devices (Quiet)";
+          bleSwatches[1].title = "1 – " + t1 + " devices";
+          bleSwatches[2].title = (t1 + 1) + " – " + t2 + " devices";
+          bleSwatches[3].title = (t2 + 1) + " – " + t3 + " devices";
+          bleSwatches[4].title = (t3 + 1) + " – " + t4 + " devices";
+          bleSwatches[5].title = "≥ " + (t4 + 1) + " devices (Peak: " + (actualPeak !== undefined ? actualPeak : max) + ")";
+        }
+        if (bleLowEl) bleLowEl.innerText = "0";
+        if (bleMaxText) {
+          if (actualPeak !== undefined && actualPeak > 0) {
+            bleMaxText.innerText = "Peak " + actualPeak + " (Scale " + max + ")";
+          } else {
+            bleMaxText.innerText = "Scale " + max + " Dev";
+          }
         }
       }
     }
 
-    function getAirtimeHeatmapColor(pct, palName) {
+    function getAirtimeHeatmapColor(pct, palName, floorRange) {
       if (pct === null || pct === undefined || isNaN(pct)) return 'rgba(100, 116, 139, 0.15)';
       const pal = (HEATMAP_PALETTES[palName || currentHeatmapPalette] || HEATMAP_PALETTES.spectrum).airtime;
+      if (currentHeatmapFloorOffset && floorRange && floorRange.hasData) {
+        if (floorRange.max <= floorRange.min) return pal[0];
+        const norm = Math.max(0, Math.min(1, (pct - floorRange.min) / (floorRange.max - floorRange.min)));
+        return pal[Math.min(11, Math.floor(norm * 12))];
+      }
       if (pct <= 2) return pal[0];
       if (pct <= 5) return pal[1];
       if (pct <= 8) return pal[2];
@@ -6430,9 +7001,19 @@ export function renderDashboardHtml(): string {
       return pal[11];
     }
 
-    function getBleHeatmapColor(count, palName, maxTarget) {
+    function getBleHeatmapColor(count, palName, maxTarget, floorMin) {
       if (count === null || count === undefined || isNaN(count)) return 'rgba(100, 116, 139, 0.15)';
       const pal = (HEATMAP_PALETTES[palName || currentHeatmapPalette] || HEATMAP_PALETTES.spectrum).ble;
+      if (currentHeatmapFloorOffset && floorMin !== undefined && maxTarget !== undefined) {
+        if (maxTarget <= floorMin) return pal[0];
+        const norm = Math.max(0, Math.min(1, (count - floorMin) / (maxTarget - floorMin)));
+        if (norm <= 0) return pal[0];
+        if (norm <= 0.2) return pal[1];
+        if (norm <= 0.4) return pal[2];
+        if (norm <= 0.6) return pal[3];
+        if (norm <= 0.8) return pal[4];
+        return pal[5];
+      }
       if (count <= 0) return pal[0];
       const max = Math.max(10, maxTarget || 25);
       const t1 = Math.max(1, Math.round(max * 0.15));
@@ -6490,6 +7071,7 @@ export function renderDashboardHtml(): string {
     }
 
     function renderChannelHeatmap() {
+      syncHeatmapFloorButtons();
       const pSel = document.getElementById("heatmapPaletteSelect");
       if (pSel && pSel.value !== currentHeatmapPalette) pSel.value = currentHeatmapPalette;
       updateHeatmapLegends(currentHeatmapPalette);
@@ -6652,12 +7234,30 @@ export function renderDashboardHtml(): string {
       headerRow.appendChild(headerCols);
       container.appendChild(headerRow);
 
+      // Compute per-band airtime ranges for Auto Floor offset scaling
+      const airtimeRange2g = { hasData: false, min: Infinity, max: -Infinity };
+      const airtimeRange5g = { hasData: false, min: Infinity, max: -Infinity };
+      allHeatmapChannels.forEach(function(ch) {
+        const range = (ch > 14) ? airtimeRange5g : airtimeRange2g;
+        for (let i = 0; i < 48; i++) {
+          const cd = matrix[ch][i];
+          if (cd && cd.count > 0) {
+            const avgAir = cd.sumAirtime / cd.count;
+            range.hasData = true;
+            if (avgAir < range.min) range.min = avgAir;
+            if (avgAir > range.max) range.max = avgAir;
+          }
+        }
+      });
+
       // 2. Render 2.4 GHz (Ch 1-13) + 5 GHz Channel Rows
       allHeatmapChannels.forEach(function(ch, idx) {
         if (idx === ch2gList.length && ch5gList.length > 0) {
           const divRow = document.createElement("div");
           divRow.style.cssText = "font-size:0.68rem; font-weight:700; color:#a78bfa; text-transform:uppercase; letter-spacing:0.5px; margin:6px 0 3px 0; padding-top:4px; border-top:1px dashed rgba(167,139,250,0.3);";
-          divRow.innerText = "5 GHz Band (Ch 36–165)";
+          divRow.innerText = currentHeatmapFloorOffset && airtimeRange5g.hasData
+            ? ("5 GHz Band (Ch 36–165 • Floor " + airtimeRange5g.min.toFixed(1) + "% – Peak " + airtimeRange5g.max.toFixed(1) + "%)")
+            : "5 GHz Band (Ch 36–165)";
           container.appendChild(divRow);
         }
         const row = document.createElement("div");
@@ -6671,6 +7271,7 @@ export function renderDashboardHtml(): string {
 
         const cellsWrap = document.createElement("div");
         cellsWrap.className = "heatmap-cells-wrap";
+        const chRange = (ch > 14) ? airtimeRange5g : airtimeRange2g;
 
         for (let i = 0; i < 48; i++) {
           const cell = document.createElement("div");
@@ -6684,7 +7285,7 @@ export function renderDashboardHtml(): string {
 
           if (cellData) {
             const avgAir = cellData.sumAirtime / cellData.count;
-            const color = getAirtimeHeatmapColor(avgAir, currentHeatmapPalette);
+            const color = getAirtimeHeatmapColor(avgAir, currentHeatmapPalette, chRange);
             cell.style.background = color;
             const tipText = 'Ch ' + ch + ' (' + bandLabel + ', ' + timeLabel + ' - ' + endTimeLabel + '): ' + avgAir.toFixed(1) + '% airtime, ' + cellData.dataFrames.toLocaleString() + ' data, ' + cellData.mgmtFrames.toLocaleString() + ' mgmt, ' + cellData.ctrlFrames.toLocaleString() + ' ctrl, ' + cellData.transmitters + ' transmitters';
             cell.title = tipText;
@@ -6719,15 +7320,26 @@ export function renderDashboardHtml(): string {
 
       // 3. Render Unique BLE Devices Row
       let max24hBle = 0;
+      let min24hBle = Infinity;
+      let has24hBle = false;
       for (let i = 0; i < 48; i++) {
         const bData = bleSlots[i];
         if (bData && bData.count > 0) {
           const devCount = Math.round(bData.sumUnique / bData.count);
+          has24hBle = true;
           if (devCount > max24hBle) max24hBle = devCount;
+          if (devCount < min24hBle) min24hBle = devCount;
         }
       }
+      if (!has24hBle) min24hBle = 0;
       const dynamicBleMax24h = Math.max(10, Math.ceil(max24hBle / 5) * 5);
-      updateHeatmapLegends(currentHeatmapPalette, dynamicBleMax24h, max24hBle);
+      updateHeatmapLegends(
+        currentHeatmapPalette,
+        currentHeatmapFloorOffset ? max24hBle : dynamicBleMax24h,
+        max24hBle,
+        currentHeatmapFloorOffset ? (has24hBle ? min24hBle : undefined) : undefined,
+        airtimeRange2g
+      );
 
       const bleRow = document.createElement("div");
       bleRow.className = "heatmap-row";
@@ -6756,7 +7368,12 @@ export function renderDashboardHtml(): string {
 
         if (bData) {
           const devCount = Math.round(bData.sumUnique / bData.count);
-          const color = getBleHeatmapColor(devCount, currentHeatmapPalette, dynamicBleMax24h);
+          const color = getBleHeatmapColor(
+            devCount,
+            currentHeatmapPalette,
+            currentHeatmapFloorOffset ? max24hBle : dynamicBleMax24h,
+            currentHeatmapFloorOffset ? min24hBle : undefined
+          );
           cell.style.background = color;
           cell.title = 'BLE Devices (' + timeLabel + ' - ' + endTimeLabel + '): ' + devCount + ' unique devices, ' + bData.totalMacs + ' MACs (' + bData.randomMacs + ' RPA, ' + bData.publicMacs + ' Public)';
 
@@ -7271,6 +7888,7 @@ export function renderDashboardHtml(): string {
       const btnAvg = document.getElementById("btnWeeklyModeAvg");
       if (btnMax) btnMax.className = (currentWeeklyHeatmapMode === "max") ? "timeframe-btn active" : "timeframe-btn";
       if (btnAvg) btnAvg.className = (currentWeeklyHeatmapMode === "avg") ? "timeframe-btn active" : "timeframe-btn";
+      syncHeatmapFloorButtons();
 
       const mainTitleEl = document.getElementById("weeklyHeatmapMainTitle");
       const mainSubEl = document.getElementById("weeklyHeatmapMainSub");
@@ -7508,6 +8126,7 @@ export function renderDashboardHtml(): string {
         const spacer = document.createElement("div");
         spacer.className = "heatmap-row-label";
         spacer.style.width = "78px";
+        spacer.style.minWidth = "78px";
         spacer.style.fontSize = "0.65rem";
         spacer.innerText = "Timeslot";
         headerRow.appendChild(spacer);
@@ -7531,6 +8150,19 @@ export function renderDashboardHtml(): string {
       }
 
       function renderWifiBandWeeklyMatrix(targetContainer, hoverEl, mat, emptyMsg, labelColor) {
+        const matRange = { hasData: false, min: Infinity, max: -Infinity };
+        for (let dIdx = 0; dIdx < numDays; dIdx++) {
+          for (let slot = 0; slot < 48; slot++) {
+            const cd = mat[dIdx][slot];
+            if (cd && cd.count > 0) {
+              const avgAir = cd.sumAirtime / cd.count;
+              const mv = (currentWeeklyHeatmapMode === "avg") ? avgAir : cd.peakAirtime;
+              matRange.hasData = true;
+              if (mv < matRange.min) matRange.min = mv;
+              if (mv > matRange.max) matRange.max = mv;
+            }
+          }
+        }
         targetContainer.appendChild(createTimeHeaderRow());
         for (let dIdx = 0; dIdx < numDays; dIdx++) {
           const d = days[dIdx];
@@ -7540,6 +8172,7 @@ export function renderDashboardHtml(): string {
           const label = document.createElement("div");
           label.className = "heatmap-row-label";
           label.style.width = "78px";
+          label.style.minWidth = "78px";
           label.style.fontSize = "0.68rem";
           label.style.fontWeight = (dIdx === numDays - 1) ? "700" : "500";
           label.style.color = (dIdx === numDays - 1) ? (labelColor || "var(--primary)") : "var(--text-muted)";
@@ -7563,7 +8196,7 @@ export function renderDashboardHtml(): string {
             if (cellData.count > 0) {
               const avgAir = cellData.sumAirtime / cellData.count;
               const metricVal = (currentWeeklyHeatmapMode === "avg") ? avgAir : cellData.peakAirtime;
-              const color = getAirtimeHeatmapColor(metricVal, currentHeatmapPalette);
+              const color = getAirtimeHeatmapColor(metricVal, currentHeatmapPalette, matRange);
               cell.style.background = color;
               if (currentWeeklyHeatmapMode === "avg") {
                 cell.title = d.dayLabel + ' (' + timeRange + '): ' + avgAir.toFixed(1) + '% avg, ' + cellData.peakAirtime.toFixed(1) + '% peak (Ch ' + (cellData.peakChannel || 'all') + ')';
@@ -7630,41 +8263,63 @@ export function renderDashboardHtml(): string {
 
       // --- 2. Bluetooth Activity Heatmap ---
       let maxPeriodBle = 0;
+      let minPeriodBle = Infinity;
+      let hasPeriodBle = false;
       for (let dIdx = 0; dIdx < numDays; dIdx++) {
         for (let slot = 0; slot < 48; slot++) {
           const cell = btMatrix[dIdx][slot];
           if (cell && cell.count > 0) {
             const val = (currentWeeklyHeatmapMode === "avg") ? Math.round(cell.sumUnique / cell.count) : cell.maxUnique;
-            if (val > maxPeriodBle) {
-              maxPeriodBle = val;
-            }
+            hasPeriodBle = true;
+            if (val > maxPeriodBle) maxPeriodBle = val;
+            if (val < minPeriodBle) minPeriodBle = val;
           }
         }
       }
+      if (!hasPeriodBle) minPeriodBle = 0;
       const dynamicBleMaxPeriod = Math.max(10, Math.ceil(maxPeriodBle / 5) * 5);
 
       const btBadge = document.getElementById("weeklyBtLegendBadge");
-      if (btBadge) {
-        const modeLabel = (currentWeeklyHeatmapMode === "avg") ? "Peak Avg " : "Peak ";
-        btBadge.innerHTML = '<span style="color:#38bdf8; font-weight:600;">(Dynamic ' + numDays + '-Day Scale: ' + modeLabel + maxPeriodBle + ' &bull; Scale 0–' + dynamicBleMaxPeriod + ' devices)</span>';
-      }
       const btLegendWrap = document.getElementById("weeklyBtLegendWrap");
-      if (btLegendWrap) {
-        const pal = (HEATMAP_PALETTES[currentHeatmapPalette] || HEATMAP_PALETTES.spectrum).ble;
-        const t1 = Math.max(1, Math.round(dynamicBleMaxPeriod * 0.15));
-        const t2 = Math.max(t1 + 1, Math.round(dynamicBleMaxPeriod * 0.35));
-        const t3 = Math.max(t2 + 1, Math.round(dynamicBleMaxPeriod * 0.60));
-        const t4 = Math.max(t3 + 1, Math.round(dynamicBleMaxPeriod * 0.85));
-        btLegendWrap.innerHTML =
-          '<span style="color:var(--text-muted); margin-right:2px;">Scale:</span>' +
-          '<span style="display:inline-block; width:12px; height:10px; background:' + pal[0] + '; border-radius:2px;" title="0 devices"></span>' +
-          '<span style="color:var(--text-muted); margin-right:2px;">0</span>' +
-          '<span style="display:inline-block; width:12px; height:10px; background:' + pal[1] + '; border-radius:2px;" title="1 – ' + t1 + ' devices"></span>' +
-          '<span style="display:inline-block; width:12px; height:10px; background:' + pal[2] + '; border-radius:2px;" title="' + (t1+1) + ' – ' + t2 + ' devices"></span>' +
-          '<span style="display:inline-block; width:12px; height:10px; background:' + pal[3] + '; border-radius:2px;" title="' + (t2+1) + ' – ' + t3 + ' devices"></span>' +
-          '<span style="display:inline-block; width:12px; height:10px; background:' + pal[4] + '; border-radius:2px;" title="' + (t3+1) + ' – ' + t4 + ' devices"></span>' +
-          '<span style="display:inline-block; width:12px; height:10px; background:' + pal[5] + '; border-radius:2px;" title="≥ ' + (t4+1) + ' devices (Peak ' + maxPeriodBle + ')"></span>' +
-          '<span style="color:#38bdf8; font-weight:600; margin-left:2px;">≥' + (t4+1) + '</span>';
+      const btPal = (HEATMAP_PALETTES[currentHeatmapPalette] || HEATMAP_PALETTES.spectrum).ble;
+      if (currentHeatmapFloorOffset && hasPeriodBle) {
+        const span = Math.max(0, maxPeriodBle - minPeriodBle);
+        if (btBadge) {
+          btBadge.innerHTML = '<span style="color:#38bdf8; font-weight:600;">(Auto Floor ' + numDays + '-Day Scale: Floor ' + minPeriodBle + ' – Peak ' + maxPeriodBle + ' devices)</span>';
+        }
+        if (btLegendWrap) {
+          btLegendWrap.innerHTML =
+            '<span style="color:var(--text-muted); margin-right:2px;">Floor:</span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[0] + '; border-radius:2px;" title="' + minPeriodBle + ' devices (floor)"></span>' +
+            '<span style="color:var(--text-muted); margin-right:2px;">' + minPeriodBle + '</span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[1] + '; border-radius:2px;" title="' + minPeriodBle + ' – ' + Math.round(minPeriodBle + span * 0.2) + ' devices"></span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[2] + '; border-radius:2px;" title="' + Math.round(minPeriodBle + span * 0.2) + ' – ' + Math.round(minPeriodBle + span * 0.4) + ' devices"></span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[3] + '; border-radius:2px;" title="' + Math.round(minPeriodBle + span * 0.4) + ' – ' + Math.round(minPeriodBle + span * 0.6) + ' devices"></span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[4] + '; border-radius:2px;" title="' + Math.round(minPeriodBle + span * 0.6) + ' – ' + Math.round(minPeriodBle + span * 0.8) + ' devices"></span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[5] + '; border-radius:2px;" title="≥ ' + Math.round(minPeriodBle + span * 0.8) + ' devices (Peak ' + maxPeriodBle + ')"></span>' +
+            '<span style="color:#38bdf8; font-weight:600; margin-left:2px;">' + maxPeriodBle + '</span>';
+        }
+      } else {
+        if (btBadge) {
+          const modeLabel = (currentWeeklyHeatmapMode === "avg") ? "Peak Avg " : "Peak ";
+          btBadge.innerHTML = '<span style="color:#38bdf8; font-weight:600;">(Dynamic ' + numDays + '-Day Scale: ' + modeLabel + maxPeriodBle + ' &bull; Scale 0–' + dynamicBleMaxPeriod + ' devices)</span>';
+        }
+        if (btLegendWrap) {
+          const t1 = Math.max(1, Math.round(dynamicBleMaxPeriod * 0.15));
+          const t2 = Math.max(t1 + 1, Math.round(dynamicBleMaxPeriod * 0.35));
+          const t3 = Math.max(t2 + 1, Math.round(dynamicBleMaxPeriod * 0.60));
+          const t4 = Math.max(t3 + 1, Math.round(dynamicBleMaxPeriod * 0.85));
+          btLegendWrap.innerHTML =
+            '<span style="color:var(--text-muted); margin-right:2px;">Scale:</span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[0] + '; border-radius:2px;" title="0 devices"></span>' +
+            '<span style="color:var(--text-muted); margin-right:2px;">0</span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[1] + '; border-radius:2px;" title="1 – ' + t1 + ' devices"></span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[2] + '; border-radius:2px;" title="' + (t1+1) + ' – ' + t2 + ' devices"></span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[3] + '; border-radius:2px;" title="' + (t2+1) + ' – ' + t3 + ' devices"></span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[4] + '; border-radius:2px;" title="' + (t3+1) + ' – ' + t4 + ' devices"></span>' +
+            '<span style="display:inline-block; width:12px; height:10px; background:' + btPal[5] + '; border-radius:2px;" title="≥ ' + (t4+1) + ' devices (Peak ' + maxPeriodBle + ')"></span>' +
+            '<span style="color:#38bdf8; font-weight:600; margin-left:2px;">≥' + (t4+1) + '</span>';
+        }
       }
 
       btContainer.appendChild(createTimeHeaderRow());
@@ -7678,6 +8333,7 @@ export function renderDashboardHtml(): string {
         const label = document.createElement("div");
         label.className = "heatmap-row-label";
         label.style.width = "78px";
+        label.style.minWidth = "78px";
         label.style.fontSize = "0.68rem";
         label.style.fontWeight = (dIdx === numDays - 1) ? "700" : "500";
         label.style.color = (dIdx === numDays - 1) ? "#38bdf8" : "var(--text-muted)";
@@ -7701,8 +8357,13 @@ export function renderDashboardHtml(): string {
           const avgDev = cellData.count > 0 ? Math.round(cellData.sumUnique / cellData.count) : 0;
           const devVal = (currentWeeklyHeatmapMode === "avg") ? avgDev : cellData.maxUnique;
 
-          if (cellData.count > 0 && devVal > 0) {
-            const color = getBleHeatmapColor(devVal, currentHeatmapPalette, dynamicBleMaxPeriod);
+          if (cellData.count > 0 && (devVal > 0 || currentHeatmapFloorOffset)) {
+            const color = getBleHeatmapColor(
+              devVal,
+              currentHeatmapPalette,
+              currentHeatmapFloorOffset ? maxPeriodBle : dynamicBleMaxPeriod,
+              currentHeatmapFloorOffset ? minPeriodBle : undefined
+            );
             cell.style.background = color;
             if (currentWeeklyHeatmapMode === "avg") {
               cell.title = d.dayLabel + ' (' + timeRange + '): ' + avgDev + ' avg unique devices (' + cellData.maxUnique + ' peak, ' + cellData.classicTotal + ' Classic)';
@@ -8563,13 +9224,238 @@ export function renderDashboardHtml(): string {
     let selectedSensorTimeframe = 24;
     let bleSensorChartInstance = null;
     let z154ChartInstance = null;
+    let bleSensorViewMode = localStorage.getItem("wifi_ble_sensor_mode") === "compare" ? "compare" : "single";
+    let bleSensorCompareMetric = localStorage.getItem("wifi_ble_sensor_metric") || "temp_c";
+    if (!["temp_c", "humidity", "battery"].includes(bleSensorCompareMetric)) bleSensorCompareMetric = "temp_c";
+    const BLE_SENSOR_COLORS = [
+      "#f97316", "#38bdf8", "#10b981", "#a855f7", "#eab308",
+      "#ec4899", "#14b8a6", "#f43f5e", "#818cf8", "#84cc16"
+    ];
+    let selectedBleSensorMacs = [];
+    let selectedBleSensorStation = "";
+
+    function getBleSensorStorageKey() {
+      return "wifi_ble_sensor_selected_" + (currentStationId || "default");
+    }
+
+    function loadBleSensorSelection(availableMacs) {
+      if (selectedBleSensorStation !== (currentStationId || "")) {
+        selectedBleSensorStation = currentStationId || "";
+        selectedBleSensorMacs = [];
+        try {
+          const saved = JSON.parse(localStorage.getItem(getBleSensorStorageKey()) || "[]");
+          if (Array.isArray(saved)) {
+            selectedBleSensorMacs = saved.map(function(m) { return String(m).toUpperCase(); });
+          }
+        } catch (e) {}
+      }
+      const availUpper = availableMacs.map(function(m) { return String(m).toUpperCase(); });
+      selectedBleSensorMacs = selectedBleSensorMacs.filter(function(m) { return availUpper.includes(m); });
+      if (selectedBleSensorMacs.length === 0 && availUpper.length > 0) {
+        selectedBleSensorMacs = (bleSensorViewMode === "compare") ? availUpper.slice() : [availUpper[0]];
+      } else if (bleSensorViewMode === "single" && selectedBleSensorMacs.length > 1) {
+        selectedBleSensorMacs = [selectedBleSensorMacs[0]];
+      }
+    }
+
+    function saveBleSensorSelection() {
+      try {
+        localStorage.setItem(getBleSensorStorageKey(), JSON.stringify(selectedBleSensorMacs));
+      } catch (e) {}
+    }
+
+    function setSensorViewMode(mode) {
+      bleSensorViewMode = (mode === "compare") ? "compare" : "single";
+      localStorage.setItem("wifi_ble_sensor_mode", bleSensorViewMode);
+      if (currentStationData) {
+        const latest = Array.isArray(currentStationData.latest_ble_sensors) ? currentStationData.latest_ble_sensors : [];
+        const macs = latest.map(function(s) { return String(s.mac || "").toUpperCase(); }).filter(Boolean);
+        if (bleSensorViewMode === "single" && selectedBleSensorMacs.length > 1) {
+          selectedBleSensorMacs = [selectedBleSensorMacs[0]];
+        } else if (bleSensorViewMode === "compare" && selectedBleSensorMacs.length <= 1 && macs.length > 1) {
+          selectedBleSensorMacs = macs.slice();
+        }
+        saveBleSensorSelection();
+        renderBleSensorsSection(currentStationData);
+      }
+    }
+
+    function setSensorCompareMetric(metric) {
+      bleSensorCompareMetric = ["temp_c", "humidity", "battery"].includes(metric) ? metric : "temp_c";
+      localStorage.setItem("wifi_ble_sensor_metric", bleSensorCompareMetric);
+      if (currentStationData) renderBleSensorsSection(currentStationData);
+    }
+
+    function selectAllBleSensors(selectAll) {
+      if (!currentStationData) return;
+      const latest = Array.isArray(currentStationData.latest_ble_sensors) ? currentStationData.latest_ble_sensors : [];
+      const macs = latest.map(function(s) { return String(s.mac || "").toUpperCase(); }).filter(Boolean);
+      if (selectAll) {
+        selectedBleSensorMacs = macs.slice();
+      } else {
+        selectedBleSensorMacs = [];
+      }
+      saveBleSensorSelection();
+      renderBleSensorsSection(currentStationData);
+    }
+
+    function onBleSensorCardClick(elOrMac) {
+      const mac = (elOrMac && typeof elOrMac === "object" && elOrMac.getAttribute)
+        ? elOrMac.getAttribute("data-mac")
+        : elOrMac;
+      const upper = String(mac || "").toUpperCase();
+      if (!upper) return;
+      if (bleSensorViewMode === "single") {
+        selectedBleSensorMacs = [upper];
+      } else {
+        const idx = selectedBleSensorMacs.indexOf(upper);
+        if (idx >= 0) {
+          selectedBleSensorMacs.splice(idx, 1);
+        } else {
+          selectedBleSensorMacs.push(upper);
+        }
+      }
+      saveBleSensorSelection();
+      if (currentStationData) renderBleSensorsSection(currentStationData);
+    }
+
+    function syncBleSensorControls(sensorCount) {
+      const btnSingle = document.getElementById("btnSensModeSingle");
+      const btnCompare = document.getElementById("btnSensModeCompare");
+      const metricSwitch = document.getElementById("bleSensorsMetricSwitch");
+      const btnAll = document.getElementById("btnSensSelectAll");
+      const btnNone = document.getElementById("btnSensSelectNone");
+      if (btnSingle) btnSingle.classList.toggle("active", bleSensorViewMode === "single");
+      if (btnCompare) btnCompare.classList.toggle("active", bleSensorViewMode === "compare");
+      const isCmp = bleSensorViewMode === "compare";
+      if (metricSwitch) metricSwitch.style.display = isCmp ? "inline-flex" : "none";
+      if (btnAll) btnAll.style.display = (isCmp && sensorCount > 1) ? "inline-block" : "none";
+      if (btnNone) btnNone.style.display = (isCmp && sensorCount > 1) ? "inline-block" : "none";
+      const mMap = {
+        temp_c: "btnSensMetricTemp",
+        humidity: "btnSensMetricHum",
+        battery: "btnSensMetricBatt"
+      };
+      Object.keys(mMap).forEach(function(k) {
+        const el = document.getElementById(mMap[k]);
+        if (el) el.classList.toggle("active", bleSensorCompareMetric === k);
+      });
+    }
+
+    function renderChannelRecommendations() {
+      const card = document.getElementById("channelRecCard");
+      if (!card || !currentStationData) return;
+      const util = currentStationData.channel_utilization || [];
+      if (util.length === 0) {
+        card.style.display = "none";
+        return;
+      }
+
+      const avgByCh = {};
+      const cntByCh = {};
+      util.forEach(function(u) {
+        if (!u || typeof u.channel !== "number") return;
+        if (u.airtime_pct === 0 && !u.data_frames && !u.mgmt_frames && !u.ctrl_frames && !u.scan_duration_ms) return;
+        avgByCh[u.channel] = (avgByCh[u.channel] || 0) + (u.airtime_pct || 0);
+        cntByCh[u.channel] = (cntByCh[u.channel] || 0) + 1;
+      });
+      Object.keys(avgByCh).forEach(function(k) { avgByCh[k] = avgByCh[k] / cntByCh[k]; });
+
+      const bestOf = function(candidates) {
+        let bestCh = null;
+        let bestVal = Infinity;
+        candidates.forEach(function(ch) {
+          if (avgByCh[ch] !== undefined && avgByCh[ch] < bestVal) {
+            bestVal = avgByCh[ch];
+            bestCh = ch;
+          }
+        });
+        return bestCh !== null ? { ch: bestCh, avg: bestVal } : null;
+      };
+
+      const best2g = bestOf([1, 6, 11]);
+      const best5g = bestOf([36, 40, 44, 48, 149, 153, 157, 161, 165]);
+      const z154 = currentStationData.latest_802154;
+      const zCounts = [];
+      if (z154 && z154.channels_json) {
+        try {
+          const parsed = JSON.parse(z154.channels_json);
+          if (Array.isArray(parsed)) parsed.forEach(function(v) { zCounts.push(Number(v) || 0); });
+        } catch (e) {}
+      }
+
+      const items = [];
+      if (best2g) {
+        items.push('<span>📶 <strong>Best 2.4 GHz:</strong> Ch ' + best2g.ch + ' <span style="color:var(--text-muted);">(' + best2g.avg.toFixed(1) + '% avg)</span></span>');
+      }
+      if (best5g) {
+        items.push('<span>📡 <strong>Best 5 GHz (Non-DFS):</strong> Ch ' + best5g.ch + ' <span style="color:var(--text-muted);">(' + best5g.avg.toFixed(1) + '% avg)</span></span>');
+      }
+
+      let overlapMsg = "";
+      if (zCounts.length === 16) {
+        // Approximate 2.4 GHz Wi-Fi overlap center frequencies (MHz)
+        const zCenter = function(zCh) { return 2405 + (zCh - 11) * 5; };
+        const wCenter = function(wCh) { return 2407 + wCh * 5; };
+        const zCandidates = [15, 20, 25, 26];
+        let bestZ = 25;
+        let bestScore = Infinity;
+        zCandidates.forEach(function(zc) {
+          let wifiLoad = 0;
+          [1, 6, 11].forEach(function(wc) {
+            if (Math.abs(zCenter(zc) - wCenter(wc)) <= 11 && avgByCh[wc] !== undefined) {
+              wifiLoad += avgByCh[wc];
+            }
+          });
+          const score = wifiLoad + (zCounts[zc - 11] || 0) * 0.25;
+          if (score < bestScore) { bestScore = score; bestZ = zc; }
+        });
+        items.push('<span>🕸️ <strong>Best Zigbee/Thread:</strong> Ch ' + bestZ + ' <span style="color:var(--text-muted);">(lowest Wi-Fi + 802.15.4 contention)</span></span>');
+
+        const activeMon = (currentStationData.latest_measurements || []).filter(function(m) { return m.channel && m.channel <= 14; });
+        const overlaps = [];
+        activeMon.forEach(function(m) {
+          zCounts.forEach(function(cnt, idx) {
+            const zc = 11 + idx;
+            if (cnt > 0 && Math.abs(zCenter(zc) - wCenter(m.channel)) <= 11) {
+              overlaps.push("Wi-Fi Ch " + m.channel + " ↔ 802.15.4 Ch " + zc);
+            }
+          });
+        });
+        if (overlaps.length > 0) {
+          overlapMsg = '<div style="margin-top:0.35rem; color:#f59e0b;">⚠️ <strong>Spectral Overlap:</strong> ' + escapeHtml(Array.from(new Set(overlaps)).slice(0, 4).join(", ")) + '</div>';
+        }
+      }
+
+      if (items.length === 0) {
+        card.style.display = "none";
+        return;
+      }
+      card.style.display = "block";
+      card.innerHTML = '<div style="display:flex; flex-wrap:wrap; gap:0.65rem 1.4rem; align-items:center;">' + items.join("") + '</div>' + overlapMsg;
+    }
 
     function setSensorTimeframe(hours) {
       selectedSensorTimeframe = hours;
-      [24, 48, 168].forEach(function(h) {
+      [24, 48, 168, 720, 2160].forEach(function(h) {
         const btn = document.getElementById("btnSensTf" + h);
         if (btn) btn.classList.toggle("active", h === hours);
       });
+      if (hours >= 720 && currentStationId && currentStationData) {
+        const days = Math.round(hours / 24);
+        fetch(API_BASE + "/api/station/" + encodeURIComponent(currentStationId) + "/history?type=sensor_daily&days=" + days)
+          .then(function(r) { return r.json(); })
+          .then(function(payload) {
+            if (payload && Array.isArray(payload.daily_sensor_summaries)) {
+              currentStationData.daily_sensor_summaries = payload.daily_sensor_summaries;
+            }
+            if (currentStationData) renderBleSensorsSection(currentStationData);
+          })
+          .catch(function() {
+            if (currentStationData) renderBleSensorsSection(currentStationData);
+          });
+        return;
+      }
       if (currentStationData) renderBleSensorsSection(currentStationData);
       if (hours > (loadedHistoryWindows.sensors || 24)) {
         ensureExtendedHistory("sensors", hours).then(function() {
@@ -8680,8 +9566,21 @@ export function renderDashboardHtml(): string {
       sec.style.display = "flex";
       if (badgeEl) badgeEl.innerText = latest.length + (latest.length === 1 ? " Sensor" : " Sensors");
 
+      const availableMacs = latest.map(function(s) { return String(s.mac || "").toUpperCase(); }).filter(Boolean);
+      if (availableMacs.length === 0 && rawHist.length > 0) {
+        rawHist.forEach(function(r) {
+          const m = String(r.mac || "").toUpperCase();
+          if (m && !availableMacs.includes(m)) availableMacs.push(m);
+        });
+      }
+      loadBleSensorSelection(availableMacs);
+      syncBleSensorControls(availableMacs.length);
+
       let cardsHtml = "";
-      latest.forEach(function(s) {
+      latest.forEach(function(s, idx) {
+        const macUpper = String(s.mac || "").toUpperCase();
+        const isSelected = selectedBleSensorMacs.includes(macUpper);
+        const sensorColor = BLE_SENSOR_COLORS[idx % BLE_SENSOR_COLORS.length];
         const title = s.name ? escapeHtml(s.name) : escapeHtml(s.mac);
         const editVal = escapeHtml(s.custom_name || s.name || "");
         const tempStr = (typeof s.temp_c === "number") ? s.temp_c.toFixed(1) + "°C" : "—";
@@ -8690,12 +9589,19 @@ export function renderDashboardHtml(): string {
         const verPill = (s.ble_ver === "BLE 5.x")
           ? '<span class="pill" style="background:rgba(129,140,248,0.18);color:#818cf8;font-size:0.68rem;padding:1px 6px;">BLE 5.x</span>'
           : '<span class="pill" style="background:rgba(244,114,182,0.16);color:#f472b6;font-size:0.68rem;padding:1px 6px;">BLE 4.x</span>';
-        cardsHtml += '<div class="metric-box" style="padding:0.85rem; text-align:left;">' +
+        const borderStyle = isSelected
+          ? ("border: 2px solid " + sensorColor + "; box-shadow: 0 0 0 1px " + sensorColor + "33; opacity: 1;")
+          : "border: 1px solid var(--card-border); opacity: 0.72;";
+        const selIndicator = isSelected
+          ? ('<span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:' + sensorColor + '; flex-shrink:0;" title="Shown on chart"></span>')
+          : '<span style="display:inline-block; width:9px; height:9px; border-radius:50%; border:1.5px solid var(--text-muted); flex-shrink:0;" title="Click card to show on chart"></span>';
+        cardsHtml += '<div class="metric-box" style="padding:0.85rem; text-align:left; cursor:pointer; transition:border-color 0.15s ease, opacity 0.15s ease; ' + borderStyle + '" data-mac="' + escapeHtml(macUpper) + '" onclick="onBleSensorCardClick(this)" title="' + (bleSensorViewMode === "compare" ? "Click to toggle sensor in comparison chart" : "Click to display this sensor on chart") + '">' +
           '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.4rem;">' +
             '<div style="min-width:0;">' +
               '<div style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;">' +
+                selIndicator +
                 '<strong style="font-size:0.95rem;">' + title + '</strong>' +
-                '<button type="button" class="admin-btn secondary" style="padding:0.1rem 0.35rem; font-size:0.7rem; border-radius:0.3rem;" data-mac="' + escapeHtml(s.mac) + '" data-name="' + editVal + '" onclick="onEditBleSensorBtnClick(this)" title="Edit sensor name">✏️</button>' +
+                '<button type="button" class="admin-btn secondary" style="padding:0.1rem 0.35rem; font-size:0.7rem; border-radius:0.3rem;" data-mac="' + escapeHtml(s.mac) + '" data-name="' + editVal + '" onclick="event.stopPropagation(); onEditBleSensorBtnClick(this)" title="Edit sensor name">✏️</button>' +
               '</div>' +
               '<div style="font-size:0.72rem; color:var(--text-muted); font-family:monospace;">' + escapeHtml(s.mac) + '</div>' +
             '</div>' +
@@ -8715,8 +9621,27 @@ export function renderDashboardHtml(): string {
       renderBleSensorChart(rawHist, latest);
     }
 
+    function buildBleSensorPoints(series, field, maxGapOverride) {
+      const pts = [];
+      const maxGapSec = maxGapOverride || (selectedSensorTimeframe >= 720 ? (48 * 3600) : (90 * 60));
+      let prevTs = null;
+      for (let i = 0; i < series.length; i++) {
+        const r = series[i];
+        const ts = r.timestamp;
+        const val = r[field];
+        if (typeof val !== "number" || isNaN(val)) continue;
+        if (prevTs !== null && (ts - prevTs) > maxGapSec) {
+          pts.push({ x: prevTs + 1, y: null });
+        }
+        pts.push({ x: ts, y: val });
+        prevTs = ts;
+      }
+      return pts;
+    }
+
     function renderBleSensorChart(rawHist, latest) {
       const canvas = document.getElementById("bleSensorChart");
+      const statusEl = document.getElementById("bleSensorChartStatus");
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
@@ -8728,66 +9653,189 @@ export function renderDashboardHtml(): string {
 
       const nowSec = Math.floor(Date.now() / 1000);
       const cutoffSec = nowSec - (selectedSensorTimeframe * 3600);
-      const hist = (rawHist || []).filter(function(r) { return r.timestamp >= cutoffSec; });
-      if (hist.length === 0) return;
+      // For 30d/90d windows, fall back to long-term daily_sensor_summaries rollups
+      const usingDailyRollups = selectedSensorTimeframe >= 720;
+      let hist = [];
+      if (usingDailyRollups) {
+        const dailyRows = (currentStationData && Array.isArray(currentStationData.daily_sensor_summaries))
+          ? currentStationData.daily_sensor_summaries
+          : [];
+        hist = dailyRows.map(function(r) {
+          const ts = Math.floor(Date.parse(r.date + "T12:00:00Z") / 1000);
+          return {
+            timestamp: ts,
+            mac: r.mac,
+            name: r.name,
+            temp_c: r.temp_avg,
+            humidity: r.hum_avg,
+            battery: r.batt_avg
+          };
+        }).filter(function(r) { return !isNaN(r.timestamp) && r.timestamp >= cutoffSec; })
+          .sort(function(a, b) { return a.timestamp - b.timestamp; });
+      } else {
+        hist = (rawHist || []).filter(function(r) { return r.timestamp >= cutoffSec; })
+          .sort(function(a, b) { return a.timestamp - b.timestamp; });
+      }
 
-      // Chart primary sensor (first in latest, or most frequent MAC)
-      const primaryMac = (latest && latest[0] && latest[0].mac) ? latest[0].mac : hist[0].mac;
-      const series = hist.filter(function(r) { return r.mac === primaryMac; });
-      const labels = series.map(function(r) {
-        const d = new Date(r.timestamp * 1000);
-        return selectedSensorTimeframe > 24
-          ? (d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
-          : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const nameMap = {};
+      const colorMap = {};
+      (latest || []).forEach(function(s, idx) {
+        const m = String(s.mac || "").toUpperCase();
+        nameMap[m] = s.name || s.mac;
+        colorMap[m] = BLE_SENSOR_COLORS[idx % BLE_SENSOR_COLORS.length];
       });
+
+      const activeMacs = selectedBleSensorMacs.slice();
+      if (activeMacs.length === 0) {
+        if (statusEl) statusEl.innerText = "Click a sensor card above to display its history on the chart.";
+        return;
+      }
+      if (hist.length === 0) {
+        if (statusEl) {
+          statusEl.innerText = selectedSensorTimeframe >= 720
+            ? ("No daily sensor rollups recorded yet for the " + Math.round(selectedSensorTimeframe / 24) + "d window.")
+            : ("No sensor history recorded in the selected " + selectedSensorTimeframe + "h window.");
+        }
+        return;
+      }
+      if (selectedSensorTimeframe >= 720 && statusEl) {
+        statusEl.innerText = "Showing daily average rollups (" + Math.round(selectedSensorTimeframe / 24) + "d long-term view).";
+      }
 
       const isDark = document.documentElement.getAttribute("data-theme") !== "light";
       const gridColor = isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.06)";
       const textColor = isDark ? "#94a3b8" : "#64748b";
-
-      bleSensorChartInstance = new Chart(ctx, {
-        type: "line",
-        data: {
-          labels: labels,
-          datasets: [
-            {
-              label: "Temperature (°C)",
-              data: series.map(function(r) { return r.temp_c; }),
-              borderColor: "#f97316",
-              backgroundColor: "rgba(249, 115, 22, 0.1)",
-              yAxisID: "y",
-              tension: 0.25,
-              borderWidth: 2,
-              pointRadius: series.length > 80 ? 0 : 2,
-              spanGaps: true
-            },
-            {
-              label: "Humidity (%)",
-              data: series.map(function(r) { return r.humidity; }),
-              borderColor: "#38bdf8",
-              backgroundColor: "rgba(56, 189, 248, 0.08)",
-              yAxisID: "y1",
-              tension: 0.25,
-              borderWidth: 2,
-              pointRadius: series.length > 80 ? 0 : 2,
-              spanGaps: true
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: { mode: "index", intersect: false },
-          plugins: {
-            legend: { labels: { color: textColor, boxWidth: 12, font: { size: 11 } } }
-          },
-          scales: {
-            x: { grid: { color: gridColor }, ticks: { color: textColor, maxTicksLimit: 12, font: { size: 10 } } },
-            y: { type: "linear", position: "left", grid: { color: gridColor }, ticks: { color: "#f97316", font: { size: 10 } }, title: { display: true, text: "°C", color: "#f97316" } },
-            y1: { type: "linear", position: "right", grid: { drawOnChartArea: false }, ticks: { color: "#38bdf8", font: { size: 10 } }, title: { display: true, text: "% RH", color: "#38bdf8" } }
-          }
+      const xAxisTicks = {
+        color: textColor,
+        maxTicksLimit: 10,
+        font: { size: 10 },
+        callback: function(val) {
+          const d = new Date(val * 1000);
+          return selectedSensorTimeframe > 24
+            ? (d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
+            : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         }
-      });
+      };
+
+      const isCompare = (bleSensorViewMode === "compare");
+      if (!isCompare) {
+        const primaryMac = activeMacs[0];
+        const primaryName = nameMap[primaryMac] || primaryMac;
+        const series = hist.filter(function(r) { return String(r.mac || "").toUpperCase() === primaryMac; });
+        const tempPts = buildBleSensorPoints(series, "temp_c");
+        const humPts = buildBleSensorPoints(series, "humidity");
+        if (statusEl) statusEl.innerHTML = 'Showing <strong style="color:var(--text-main);">' + escapeHtml(primaryName) + '</strong> (' + series.length + ' readings in last ' + selectedSensorTimeframe + 'h)';
+
+        bleSensorChartInstance = new Chart(ctx, {
+          type: "line",
+          data: {
+            datasets: [
+              {
+                label: primaryName + " — Temp (°C)",
+                data: tempPts,
+                borderColor: "#f97316",
+                backgroundColor: "rgba(249, 115, 22, 0.1)",
+                yAxisID: "y",
+                tension: 0.25,
+                borderWidth: 2,
+                pointRadius: tempPts.length > 80 ? 0 : 2,
+                spanGaps: false
+              },
+              {
+                label: primaryName + " — Humidity (%)",
+                data: humPts,
+                borderColor: "#38bdf8",
+                backgroundColor: "rgba(56, 189, 248, 0.08)",
+                yAxisID: "y1",
+                tension: 0.25,
+                borderWidth: 2,
+                pointRadius: humPts.length > 80 ? 0 : 2,
+                spanGaps: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "nearest", axis: "x", intersect: false },
+            plugins: {
+              legend: { labels: { color: textColor, boxWidth: 12, font: { size: 11 } } },
+              tooltip: {
+                callbacks: {
+                  title: function(items) {
+                    if (!items || !items.length) return "";
+                    return new Date(items[0].parsed.x * 1000).toLocaleString();
+                  }
+                }
+              }
+            },
+            scales: {
+              x: { type: "linear", min: cutoffSec, max: nowSec, grid: { color: gridColor }, ticks: xAxisTicks },
+              y: { type: "linear", position: "left", grid: { color: gridColor }, ticks: { color: "#f97316", font: { size: 10 } }, title: { display: true, text: "°C", color: "#f97316" } },
+              y1: { type: "linear", position: "right", grid: { drawOnChartArea: false }, ticks: { color: "#38bdf8", font: { size: 10 } }, title: { display: true, text: "% RH", color: "#38bdf8" } }
+            }
+          }
+        });
+      } else {
+        const metricMeta = {
+          temp_c: { label: "Temperature (°C)", unit: "°C" },
+          humidity: { label: "Humidity (% RH)", unit: "%" },
+          battery: { label: "Battery (%)", unit: "%" }
+        }[bleSensorCompareMetric] || { label: "Temperature (°C)", unit: "°C" };
+
+        const datasets = [];
+        activeMacs.forEach(function(mac, i) {
+          const series = hist.filter(function(r) { return String(r.mac || "").toUpperCase() === mac; });
+          const pts = buildBleSensorPoints(series, bleSensorCompareMetric);
+          if (pts.length === 0) return;
+          const color = colorMap[mac] || BLE_SENSOR_COLORS[i % BLE_SENSOR_COLORS.length];
+          datasets.push({
+            label: (nameMap[mac] || mac) + " (" + metricMeta.unit + ")",
+            data: pts,
+            borderColor: color,
+            backgroundColor: color + "1a",
+            tension: 0.25,
+            borderWidth: 2,
+            pointRadius: pts.length > 80 ? 0 : 2,
+            spanGaps: false
+          });
+        });
+
+        if (statusEl) {
+          statusEl.innerHTML = 'Comparing <strong style="color:var(--text-main);">' + datasets.length + ' sensor' + (datasets.length === 1 ? '' : 's') + '</strong> &bull; ' + metricMeta.label + ' (last ' + selectedSensorTimeframe + 'h)';
+        }
+
+        bleSensorChartInstance = new Chart(ctx, {
+          type: "line",
+          data: { datasets: datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "nearest", axis: "x", intersect: false },
+            plugins: {
+              legend: { labels: { color: textColor, boxWidth: 12, font: { size: 11 } } },
+              tooltip: {
+                callbacks: {
+                  title: function(items) {
+                    if (!items || !items.length) return "";
+                    return new Date(items[0].parsed.x * 1000).toLocaleString();
+                  }
+                }
+              }
+            },
+            scales: {
+              x: { type: "linear", min: cutoffSec, max: nowSec, grid: { color: gridColor }, ticks: xAxisTicks },
+              y: {
+                type: "linear",
+                position: "left",
+                grid: { color: gridColor },
+                ticks: { color: textColor, font: { size: 10 } },
+                title: { display: true, text: metricMeta.label, color: textColor }
+              }
+            }
+          }
+        });
+      }
     }
 
     function renderMultiRadioSection(data) {

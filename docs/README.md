@@ -10,7 +10,7 @@ This folder contains the technical documentation, power modeling, and hardware r
 - 🗄️ **[Data Schema & Telemetry](data-schema.md)** — Cloudflare D1 SQLite tables, JSON payloads, and automated 30-day retention.
 - ☁️ **[Cloudflare Worker Backend](cloudflare-worker.md)** — Zero-trust bearer authentication, D1 queries, and daily cron maintenance.
 - 📊 **[Telemetry Dashboard](dashboard.md)** — 48-slot reliability bars, 24-hour RF heatmaps, and admin console.
-- 📐 **[Architecture Decision Records (ADRs)](adr/)** — Design rationale for system architecture, sleep strategy, storage partitioning, and cadence.
+- 📐 **[Architecture Decision Records (ADRs)](adr/)** — Design rationale for system architecture, sleep strategy, storage partitioning, cadence, and v1.4.0 security/fleet features.
 
 ## Hardware Reference
 

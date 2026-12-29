@@ -237,27 +237,53 @@ pio device monitor -b 115200
 - **Discovered AP Catalog**: Live and historical archive of all surrounding APs with signal strength history.
 
 ### 3. Settings & Admin Console (`/api/admin/*`)
-- Authenticate with administrator credentials to inspect live D1 database sizing, row counts, and 52-week activity heatmaps.
-- Update station descriptions, toggle canary OTA release channels, or pin explicit firmware targets.
-- Execute timeframe-based telemetry pruning to optimize database storage.
+- Authenticate with administrator credentials (fail-closed secrets `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `MASTER_PHRASE` via `wrangler secret put`) to inspect live D1 database sizing, row counts, and 52-week activity heatmaps.
+- Configure automated **Alerts & Webhooks** (Discord, Telegram, Generic JSON) with cooldowns and recovery notifications.
+- Open the **Fleet Overview** (`/api/fleet`) to compare station health, heap, reset reason, spool backlog, firmware drift, battery, latency, and peak 2.4/5 GHz airtime side-by-side.
+- Update station descriptions, toggle canary OTA release channels, pin explicit firmware targets, or execute timeframe-based telemetry pruning.
 
 ---
 
-## Cloudflare Worker & D1 Deployment
+## Cloudflare Worker & D1 Deployment (v1.4.0)
 
 ```bash
 cd worker
 npm install
 
-# Apply database migrations to remote D1
+# 1. Apply database migrations 0017-0019 to remote D1
 npm run d1:migrate:remote
 
-# Recompile frontend and validate syntax
-npm run build:docs
+# 2. Configure fail-closed Worker secrets (once)
+npx wrangler secret put ADMIN_USERNAME
+npx wrangler secret put ADMIN_PASSWORD
+npx wrangler secret put MASTER_PHRASE
+# Optional:
+npx wrangler secret put CONFIG_KEK
+npx wrangler secret put ALERT_WEBHOOK_URL
+npx wrangler secret put TELEGRAM_BOT_TOKEN
 
-# Deploy to Cloudflare Edge (preserves secrets and passwords)
+# 3. Validate backend, frontend docs, and tests
+npm run build && npm run build:docs && npm test
+
+# 4. Deploy to Cloudflare Edge (preserves secrets and variables)
+npx wrangler deploy --keep-vars
+
+# 5. Secure and deploy monitor-worker (fail-closed in v1.4.0)
+cd ../monitor-worker
+npx wrangler secret put MONITOR_SECRET
 npx wrangler deploy --keep-vars
 ```
+
+---
+
+## v1.4.0 Security, Reliability & Fleet Features
+
+Adapted from `kreier/wifi` **v1.4.0** — see [ADR 0009](docs/adr/0009-v140-security-reliability-and-fleet-features.md) and [CHANGELOG.md](CHANGELOG.md):
+- Fail-closed Worker and `monitor-worker` secrets, D1-backed login rate limiting, protected OTA target override, token isolation, optional `CONFIG_KEK` wrapping, and CSV-injection-safe multi-dataset exports.
+- Embedded Root CA TLS verification (`trusted_ca.h`) + SHA-256 streaming OTA verification via `HTTPClient::writeToStream` (`ota_manager.h`).
+- D1 write/storage optimizations (`0017` JSON packing + `0019` `WITHOUT ROWID` + lazy cache invalidation + BT JSON pruning) and responsive `d1-monitor` Option A chart.
+- Circular v3 flash spool (`spool_manager.h`), deferred BT-release restart, monotonicity guards, 5 GHz survey slot reservation, real ICMP MTU / DNS rebinding / UDP-123 diagnostics, and `apple_ms` + probe `rssi`.
+- Fleet Overview (`/api/fleet`), automated Discord/Telegram/Generic alerts, channel recommendations with 2.4 GHz ↔ Zigbee/Thread overlap warnings, BSSID/channel roaming markers, 30d/90d BLE sensor rollups (`daily_sensor_summaries`), Auto-Floor heatmaps, BLE sensor Compare mode, and full remote config parity.
 
 ---
 

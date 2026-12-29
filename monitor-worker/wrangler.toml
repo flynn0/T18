@@ -16,9 +16,9 @@ binding = "DB"
 database_name = "t18-mon-db"
 database_id = "9526b47c-4fa7-41cc-8cc5-ba5b2bd8cf4f"
 
-# Secrets (set once via `wrangler secret put CF_API_TOKEN`):
+# Secrets (set once via `npx wrangler secret put ...`):
 #   CF_API_TOKEN   - Read-only Cloudflare API Token with "Account -> Account Analytics: Read"
-#   MONITOR_SECRET - Optional bearer token to protect POST /api/collect and POST /api/note
+#   MONITOR_SECRET - REQUIRED bearer token to protect POST /api/collect and POST /api/note (fail-closed in v1.4.0)
 
 # Cron triggers:
 #   55 23 * * *  -> End-of-day UTC snapshot of today's rows read/written

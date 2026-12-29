@@ -110,10 +110,13 @@ npm run build
 # 2. Recompile frontend and validate embedded JavaScript syntax
 npm run build:docs
 
-# 3. Check git status to ensure docs/index.html & docs/404.html are generated
+# 3. Run v1.4.0 unit tests
+npm test
+
+# 4. Check git status to ensure docs/index.html & docs/404.html are generated
 git status
 
-# 4. Deploy worker to production Cloudflare Edge (use --keep-vars to preserve dashboard secrets)
+# 5. Deploy worker to production Cloudflare Edge (use --keep-vars to preserve dashboard secrets)
 npx wrangler deploy --keep-vars
 ```
 
@@ -122,23 +125,27 @@ npx wrangler deploy --keep-vars
 ## 7. Admin & Fleet Management Architecture
 
 ### Authentication & Token Model (`/api/admin/*`)
-- **Credentials**: Configured via Worker variables `ADMIN_USERNAME` and `ADMIN_PASSWORD` in Cloudflare Dashboard / `wrangler.toml`.
-- **HMAC-SHA256 Tokens**: Bearer tokens are cryptographically generated using Web Crypto API (`crypto.subtle`) with payload `${username}:${expiry}` signed by `ADMIN_PASSWORD`. Valid for 7 days.
-- **Timing-Safe Verification**: All string comparisons for usernames and passwords use constant-time byte XOR comparison (`timingSafeEqual`) to mitigate timing side-channel attacks.
-- **Client Storage**: Browser stores the token in `localStorage.getItem("t18_admin_token")` and attaches it via `Authorization: Bearer <token>`.
-- **Deployment Safety**: When deploying via Wrangler, **always use `--keep-vars`** (`npx wrangler deploy --keep-vars`) to prevent overwriting dashboard-configured secrets and passwords with default repository values.
+- **Credentials**: Configured via Wrangler secrets `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and `MASTER_PHRASE` (`npx wrangler secret put ...`). Removed from `worker/wrangler.toml` in v1.4.0 — endpoints **fail closed (`503`)** when unset.
+- **HMAC-SHA256 Tokens**: Bearer tokens are cryptographically generated using Web Crypto API (`crypto.subtle`) with payload `${username}:${expiry}` signed by domain-separated key `t18-admin-v1:${ADMIN_PASSWORD}`. Valid for 7 days.
+- **Rate Limiting & Timing-Safe Verification**: String comparisons use constant-time byte XOR (`timingSafeEqual`); failed logins are rate-limited in D1 (`admin_login_attempts`, 5 fails / 15m -> `429`).
+- **Client Storage**: Browser stores the token in `localStorage.getItem("t18_admin_token")` (or `wifi_admin_token` in shared UI code) and attaches it via `Authorization: Bearer <token>`.
+- **Deployment Safety**: When deploying via Wrangler, **always use `--keep-vars`** (`npx wrangler deploy --keep-vars`) to prevent overwriting dashboard-configured secrets and passwords.
 
 ### Admin API Endpoints
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
-| `/api/admin/login` | `POST` | Public | Validates credentials; returns HMAC session token |
+| `/api/admin/login` | `POST` | Public | Validates credentials (rate-limited); returns HMAC session token |
 | `/api/admin/verify` | `GET` | Bearer | Validates session token freshness and identity |
-| `/api/admin/overview` | `GET` | Bearer | Returns D1 database sizing, row counts, fleet span, station stats, and yearly activity (`?year=YYYY&station_id=ID`) |
+| `/api/admin/overview` | `GET` | Bearer | Returns D1 database sizing, row counts, fleet span, station stats (without `device_token`), and yearly activity (`?year=YYYY&station_id=ID`) |
 | `/api/admin/station/update` | `POST` | Bearer | Modifies station description, toggles Canary OTA track, or pins explicit target version |
 | `/api/admin/station/delete` | `POST` | Bearer | Removes station registration with optional cascade purge (`purge_data: boolean`) |
-| `/api/admin/data/delete` | `POST` | Bearer | Timeframe-based raw telemetry cleanup across `measurements`, `station_discovered_aps` (using `last_seen`), `station_bluetooth_summary`, `station_channel_utilization`, and `station_battery_history`. Preserves daily rollups. |
+| `/api/admin/data/delete` | `POST` | Bearer | Timeframe-based raw telemetry cleanup across `measurements`, `station_bluetooth_summary`, `station_channel_scans`, `station_battery_history`, `station_ble_sensor_readings`, `station_802154_scans`, and `station_latest_scan.discovered_aps_json`. Preserves daily rollups. |
 | `/api/admin/outliers` | `GET` | Bearer | Scans database across 5 tables for hardware/RF metric outliers (`?station_id=ID`). |
 | `/api/admin/outliers/delete` | `POST` | Bearer | Deletes selected anomalous records (or batch purges all) and cleans up corresponding daily rollups and station caches. |
+| `/api/admin/alerts/config` | `GET`/`POST` | Bearer | Read (masked webhook URL) or update alerting thresholds & webhook settings |
+| `/api/admin/alerts/test` | `POST` | Bearer | Sends a test webhook notification |
+| `/api/admin/alerts/history` | `GET` | Bearer | Lists recent alert trigger/recovery states |
+| `/api/station/:id/target-version` | `POST` | Bearer | Protected per-station OTA target override (`https://` `ota_url` validation) |
 
 ---
 
@@ -173,4 +180,9 @@ To avoid style collisions between the two distinct heatmap components:
 
 ### D1 Database Storage Estimation (No `dbstat` Support)
 - Cloudflare D1 blocks direct SQLite `dbstat` virtual table queries and `PRAGMA page_count` via API (throws `SQLITE_AUTH` or `no such table`).
-- Sizing is computed via parallel `db.batch()` counting across all 13 tables (~1.4 ms), multiplied by schema structural byte estimates (row byte averages plus B-tree index overhead), producing exact live percentages and formatted KB/MB totals.
+- Sizing is computed via parallel `db.batch()` counting across tables, multiplied by schema structural byte estimates (row byte averages plus B-tree index overhead), producing exact live percentages and formatted KB/MB totals.
+- Migrations `0017`–`0019` pack discovered APs/802.15.4 nodes into single-row JSON columns, add v1.4.0 health/alerts/rollup tables, rebuild hot tables as `WITHOUT ROWID`, and prune BT `devices_json` older than 24h.
+
+### Heatmap Auto-Floor Offset, Safari Labels & BLE Sensor Compare Mode
+- Both the 24-Hour Spectrum & BLE Heatmap and the 7d/14d/28d Historical Heatmaps share a synced `0-Base` / `Auto Floor` toggle (`localStorage: wifi_heatmap_floor_offset`). `.heatmap-row-label` is `54px` (`white-space: nowrap; flex-shrink: 0`) so 3-digit 5 GHz labels do not wrap in Safari.
+- `#bleSensorsSection` supports clickable sensor cards with `Single` | `Compare` modes, `Temp (°C)` | `Humidity (%)` | `Battery (%)` metrics, `30d`/`90d` rollups (`daily_sensor_summaries`), and equidistant linear timestamp axes with `> 90 min` gap markers.
