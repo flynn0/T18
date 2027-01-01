@@ -231,7 +231,8 @@ export async function handleOta(request: Request, env: Env): Promise<Response> {
   );
 }
 
-// Handles binary delivery with Cloudflare R2 as primary and GitHub Releases / Pages as backup
+// Handles binary delivery via GitHub Releases (primary) and GitHub Pages (fallback).
+// Optional Cloudflare R2 (OTA_BUCKET) is supported if bound, but intentionally unused on flynn0/T18.
 export async function handleFirmwareDownload(filename: string, request: Request, env: Env): Promise<Response> {
   if (!isSafeFirmwareFilename(filename)) {
     return new Response("Invalid firmware filename.", {

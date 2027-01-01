@@ -17,6 +17,8 @@ CANARY_VERSION = ""
 #   npx wrangler secret put ALERT_WEBHOOK_URL   (fallback webhook URL for alerts)
 #   npx wrangler secret put TELEGRAM_BOT_TOKEN  (optional Telegram Bot token when webhook_type = "telegram")
 # Always deploy with: npx wrangler deploy --keep-vars
+# Note: Cloudflare R2 (OTA_BUCKET) is intentionally not bound for flynn0/T18;
+# OTA binaries and checksums are served from GitHub Releases with GitHub Pages fallback.
 
 [observability.logs]
 enabled = true

@@ -170,7 +170,9 @@ jobs:
             release_assets/*.bin
             release_assets/checksums.txt
 
-      - name: Upload to Cloudflare R2 (All Architectures + Checksums)
+      # Optional R2 mirror: intentionally disabled for flynn0/T18 (no R2 bucket or secrets configured).
+      # OTA binaries and checksums are served directly from GitHub Releases with GitHub Pages as fallback.
+      - name: Upload to Cloudflare R2 (Optional - Disabled on flynn0/T18)
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -195,7 +197,7 @@ jobs:
             fi
             echo "[R2] Successfully uploaded all assets to Cloudflare R2!"
           else
-            echo "[R2] Notice: Cloudflare R2 secrets not configured in repository. GitHub Releases will serve as primary download source."
+            echo "[R2] Intentionally skipped: flynn0/T18 uses GitHub Releases (with GitHub Pages fallback) instead of Cloudflare R2."
           fi
 
       - name: Sync Web Flasher Binaries & Manifests into docs/
